@@ -291,6 +291,14 @@ export async function getApplicantCounts(): Promise<{ law: number; counseling: n
   return data;
 }
 
+// 맞춤 강의 찾기 2단계 「○○ 신청자의 NN%가 함께 신청」(2026-11) — 기준(리뉴얼 이후,
+// 메인 30명·30% 이상)을 넘는 실제 조합만 온다.
+export type CoPurchaseRate = { main: string; addon: string; rate: number };
+export async function getCoPurchaseRates(): Promise<CoPurchaseRate[]> {
+  const { data } = await api.get<CoPurchaseRate[]>("/courses/co-purchase-rates");
+  return data;
+}
+
 export async function getCourses(category?: CourseCategory): Promise<CourseListItem[]> {
   const { data } = await api.get<CourseListItem[]>("/courses", {
     params: category ? { category } : undefined,

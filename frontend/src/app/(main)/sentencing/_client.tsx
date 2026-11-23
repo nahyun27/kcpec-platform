@@ -3,6 +3,7 @@
 import { Stars } from "@/components/reviews/Stars";
 import { MIN_REVIEWS_TO_SHOW, formatAverage, useReviewSummary } from "@/components/reviews/reviewSummary";
 import type { ReviewSummary } from "@/types/community";
+import type { CoPurchaseRate } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -15,9 +16,10 @@ import {
   Loader2,
   Scale,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { getApplicantCounts, getCounselingCourses, getCourses, getLegalLetterInfo, getMyEnrollments, tokenStorage } from "@/lib/api";
+import { getApplicantCounts, getCoPurchaseRates, getCounselingCourses, getCourses, getLegalLetterInfo, getMyEnrollments, tokenStorage } from "@/lib/api";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { LEGAL_LETTER_LABEL, type LegalLetterInfo, type LegalLetterType } from "@/types/legalLetter";
 
@@ -308,6 +310,13 @@ export default function SentencingPage() {
       .then(setApplicants)
       .catch(() => setApplicants(null));
   }, []);
+  // 2단계 「○○ 신청자의 NN%가 함께 신청」 — 실제 결제 기준, 낮으면 서버가 안 보냄.
+  const [coRates, setCoRates] = useState<CoPurchaseRate[]>([]);
+  useEffect(() => {
+    getCoPurchaseRates()
+      .then(setCoRates)
+      .catch(() => setCoRates([]));
+  }, []);
   useEffect(() => {
     let cancelled = false;
     Promise.all([getCourses(), getCounselingCourses()])
@@ -499,6 +508,19 @@ export default function SentencingPage() {
       return next;
     });
   }
+
+  // 추가 강의별로, 고른 메인 강의 중 함께 신청 비율이 가장 높은 것 하나.
+  const coRateByAddon = useMemo(() => {
+    const out: Partial<Record<CourseId, { mainName: string; rate: number }>> = {};
+    for (const r of coRates) {
+      const mainId = COURSE_ID_BY_TITLE[r.main];
+      const addonId = COURSE_ID_BY_TITLE[r.addon];
+      if (!mainId || !addonId || !selectedMain.has(mainId)) continue;
+      const cur = out[addonId];
+      if (!cur || r.rate > cur.rate) out[addonId] = { mainName: COURSES[mainId].name, rate: r.rate };
+    }
+    return out;
+  }, [coRates, selectedMain]);
 
   // 메인 강의 선택 기준 추천 추가 강의
   const recommendedAddonIds = useMemo(() => {
@@ -709,6 +731,7 @@ export default function SentencingPage() {
               <Step2
                 selectedAddon={selectedAddon}
                 recommendedIds={recommendedAddonIds}
+                coRateByAddon={coRateByAddon}
                 onToggleAddon={toggleAddon}
                 etcOnly={etcSelected && selectedMain.size === 0}
                 ownedCourseIds={ownedCourseIds}
@@ -1156,6 +1179,7 @@ function Step1({
 function Step2({
   selectedAddon,
   recommendedIds,
+  coRateByAddon,
   onToggleAddon,
   etcOnly,
   ownedCourseIds,
@@ -1164,6 +1188,7 @@ function Step2({
 }: {
   selectedAddon: Set<CourseId>;
   recommendedIds: Set<CourseId>;
+  coRateByAddon: Partial<Record<CourseId, { mainName: string; rate: number }>>;
   onToggleAddon: (id: CourseId) => void;
   // Page1 에서 "기타"만 선택(메인 강의는 하나도 안 고름) — 이 경우 여기가
   // "추가 교육"이 아니라 사실상 본인 사건에 맞는 강의를 직접 고르는
@@ -1251,6 +1276,15 @@ function Step2({
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-500">
                   {card.description}
                 </p>
+                {coRateByAddon[card.id] && !owned ? (
+                  <p className="mt-1.5 flex items-start gap-1 text-[12px] font-semibold leading-snug text-amber-700">
+                    <Users className="mt-px h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {coRateByAddon[card.id]!.mainName} 신청자의{" "}
+                      <b className="font-extrabold">{coRateByAddon[card.id]!.rate}%</b>가 함께 신청했어요
+                    </span>
+                  </p>
+                ) : null}
               </div>
             </button>
           );

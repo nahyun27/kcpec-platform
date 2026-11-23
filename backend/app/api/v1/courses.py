@@ -248,6 +248,55 @@ def applicant_counts(db: Session = Depends(get_db)) -> dict[str, int]:
     return data
 
 
+# 맞춤 강의 찾기 2단계 「○○ 신청자의 NN%가 함께 신청했어요」(2026-11).
+# 실제 결제 기록만 쓴다 — 리뉴얼(2026-10-23) 이후 결제한 회원 기준, 메인 강의
+# 신청자 30명 이상 + 함께 신청 30% 이상인 조합만 돌려준다(낮으면 안 보여줌).
+# 추가 강의 대부분이 리뉴얼 때 생겨서, 그 전 손님까지 세면 비율이 왜곡된다.
+CO_PURCHASE_SINCE = datetime(2026, 10, 22, 15, 0, tzinfo=timezone.utc)  # 2026-10-23 00:00 KST
+CO_PURCHASE_MIN_BUYERS = 30
+CO_PURCHASE_MIN_RATE = 30
+_CO_CACHE: dict[str, object] = {"at": None, "data": None}
+
+
+@router.get("/courses/co-purchase-rates")
+def co_purchase_rates(db: Session = Depends(get_db)) -> list[dict]:
+    from collections import defaultdict
+
+    from app.models.order import Order, OrderStatus
+
+    now = datetime.now(timezone.utc)
+    at = _CO_CACHE["at"]
+    if at is not None and (now - at).total_seconds() < _APPLICANT_TTL_SECONDS:  # type: ignore[operator]
+        return _CO_CACHE["data"]  # type: ignore[return-value]
+
+    rows = db.execute(
+        select(Order.user_id, Course.title)
+        .join(Course, Course.id == Order.course_id)
+        .where(Order.status == OrderStatus.PAID, Order.paid_at >= CO_PURCHASE_SINCE)
+    ).all()
+    by_user: dict[int, set[str]] = defaultdict(set)
+    for uid, title in rows:
+        by_user[uid].add(title)
+    buyers: dict[str, int] = defaultdict(int)
+    pair: dict[tuple[str, str], int] = defaultdict(int)
+    for titles in by_user.values():
+        for a in titles:
+            buyers[a] += 1
+            for b in titles:
+                if a != b:
+                    pair[(a, b)] += 1
+    data = []
+    for (main, addon), n in pair.items():
+        total = buyers[main]
+        if total < CO_PURCHASE_MIN_BUYERS:
+            continue
+        rate = n * 100 // total  # 내림 — 부풀리지 않게
+        if rate >= CO_PURCHASE_MIN_RATE:
+            data.append({"main": main, "addon": addon, "rate": rate})
+    _CO_CACHE.update(at=now, data=data)
+    return data
+
+
 @router.get("/courses/my-enrollments", response_model=list[EnrollmentWithProgress])
 def list_my_enrollments(
     db: Session = Depends(get_db),
