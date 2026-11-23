@@ -17,7 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { getCounselingCourses, getCourses, getLegalLetterInfo, getMyEnrollments, tokenStorage } from "@/lib/api";
+import { getApplicantCounts, getCounselingCourses, getCourses, getLegalLetterInfo, getMyEnrollments, tokenStorage } from "@/lib/api";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { LEGAL_LETTER_LABEL, type LegalLetterInfo, type LegalLetterType } from "@/types/legalLetter";
 
@@ -301,6 +301,13 @@ export default function SentencingPage() {
   // (2026-09, 실사용 중 발견).
   // 관리자 페이지에서 바꾼 실제 가격 — 불러오기 전/실패 시엔 COURSES 기본값.
   const [livePrices, setLivePrices] = useState<Partial<Record<CourseId, number>>>({});
+  // 「○○○명 신청」 딱지 — 못 불러오면 딱지만 안 보인다.
+  const [applicants, setApplicants] = useState<{ law: number; counseling: number } | null>(null);
+  useEffect(() => {
+    getApplicantCounts()
+      .then(setApplicants)
+      .catch(() => setApplicants(null));
+  }, []);
   useEffect(() => {
     let cancelled = false;
     Promise.all([getCourses(), getCounselingCourses()])
@@ -695,6 +702,7 @@ export default function SentencingPage() {
                 ownedCourseIds={ownedCourseIds}
                 expiredCourseIds={expiredCourseIds}
                 catalog={catalog}
+                lawApplicants={applicants?.law ?? 0}
               />
             ) : null}
             {step === 2 ? (
@@ -716,6 +724,7 @@ export default function SentencingPage() {
                   counselingTypes={counselingTypes}
                   onToggleType={toggleCounselingType}
                   prices={{ basic: catalog.counseling.price, phone: catalog.counseling_phone.price }}
+                  applicants={applicants?.counseling ?? 0}
                 />
                 <Step3AddOns
                   letterInfo={letterInfo}
@@ -979,6 +988,16 @@ function StepIndicator({
 
 // ---------- Page 1: 메인 강의 선택 -------------------------------------------
 
+// 「○○○명 신청」 — 결제 완료 고유 회원 수(아임웹 시절 포함). 숫자는 그대로.
+function ApplicantBadge({ count }: { count: number }) {
+  return (
+    <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[var(--color-accent)]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
+      {count.toLocaleString()}명 신청
+    </span>
+  );
+}
+
 function Step1({
   selectedMain,
   etcSelected,
@@ -989,6 +1008,7 @@ function Step1({
   ownedCourseIds,
   expiredCourseIds,
   catalog,
+  lawApplicants,
 }: {
   selectedMain: Set<CourseId>;
   etcSelected: boolean;
@@ -999,6 +1019,7 @@ function Step1({
   ownedCourseIds: Set<CourseId>;
   expiredCourseIds: Set<CourseId>;
   catalog: Record<CourseId, CourseInfo>;
+  lawApplicants: number;
 }) {
   return (
     <section className="rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm md:p-7">
@@ -1065,6 +1086,7 @@ function Step1({
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-500">
                   {card.description}
                 </p>
+                {isLaw && lawApplicants > 0 ? <ApplicantBadge count={lawApplicants} /> : null}
               </div>
             </button>
           );
@@ -1247,12 +1269,14 @@ function Step3Counseling({
   counselingTypes,
   onToggleType,
   prices,
+  applicants,
 }: {
   answer: "Y" | "N" | "";
   onAnswer: (val: "Y" | "N") => void;
   counselingTypes: Set<"basic" | "phone">;
   onToggleType: (type: "basic" | "phone") => void;
   prices: Record<"basic" | "phone", number>;
+  applicants: number;
 }) {
   const [explainerOpen, setExplainerOpen] = useState(false);
   return (
@@ -1268,6 +1292,7 @@ function Step3Counseling({
         <p className="text-sm font-bold text-slate-800">
           {COUNSELING_QUESTION}
         </p>
+        {applicants > 0 ? <ApplicantBadge count={applicants} /> : null}
         <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--color-accent)]">
           <Sparkles className="h-3.5 w-3.5" />
           심리상담 신청 시 4가지 서류 무료 지급 (자기성찰 리포트, 교육이수

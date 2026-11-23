@@ -215,6 +215,39 @@ def list_courses(
     return list(db.scalars(stmt).all())
 
 
+# 맞춤 강의 찾기의 「○○○명 신청」 딱지(2026-11). 결제 완료 주문의 고유 회원 수
+# (아임웹에서 옮겨 온 예전 주문 포함). 누구나 듣는 준법의식 강화·심리상담만.
+_APPLICANT_CACHE: dict[str, object] = {"at": None, "data": None}
+_APPLICANT_TTL_SECONDS = 600
+
+
+@router.get("/courses/applicant-counts")
+def applicant_counts(db: Session = Depends(get_db)) -> dict[str, int]:
+    from app.models.order import Order, OrderStatus
+
+    now = datetime.now(timezone.utc)
+    at = _APPLICANT_CACHE["at"]
+    if at is not None and (now - at).total_seconds() < _APPLICANT_TTL_SECONDS:  # type: ignore[operator]
+        return _APPLICANT_CACHE["data"]  # type: ignore[return-value]
+
+    def distinct_users(cond) -> int:
+        return int(
+            db.scalar(
+                select(func.count(func.distinct(Order.user_id)))
+                .join(Course, Course.id == Order.course_id)
+                .where(Order.status == OrderStatus.PAID, cond)
+            )
+            or 0
+        )
+
+    data = {
+        "law": distinct_users(Course.title == "준법의식 강화"),
+        "counseling": distinct_users(Course.category == CourseCategory.COUNSELING),
+    }
+    _APPLICANT_CACHE.update(at=now, data=data)
+    return data
+
+
 @router.get("/courses/my-enrollments", response_model=list[EnrollmentWithProgress])
 def list_my_enrollments(
     db: Session = Depends(get_db),

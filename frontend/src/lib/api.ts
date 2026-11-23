@@ -285,6 +285,12 @@ export function logout(): void {
 
 // ---------- courses ---------------------------------------------------------
 
+// 맞춤 강의 찾기 「○○○명 신청」 딱지용(2026-11) — 결제 완료 고유 회원 수.
+export async function getApplicantCounts(): Promise<{ law: number; counseling: number }> {
+  const { data } = await api.get<{ law: number; counseling: number }>("/courses/applicant-counts");
+  return data;
+}
+
 export async function getCourses(category?: CourseCategory): Promise<CourseListItem[]> {
   const { data } = await api.get<CourseListItem[]>("/courses", {
     params: category ? { category } : undefined,
