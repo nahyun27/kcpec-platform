@@ -787,38 +787,19 @@ export default function SentencingPage() {
 
       {/* 모바일: 하단 고정 — 발급 가능 서류 패널 + 네비/체크아웃 바 */}
       <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
-        {/* 발급 가능 서류 패널 — 항상 노출 (선택 전엔 안내 문구) */}
-        <div className="border-t border-zinc-200 bg-slate-50/95 px-4 py-2.5 backdrop-blur">
+        {/* 발급 가능 서류 패널 — 항상 노출 (선택 전엔 안내 문구). 회색 글씨라
+            눈에 안 띈다는 의견(2026-11)으로 파란 강조 박스 + 개수 배지 + 칩으로. */}
+        <div className="border-t border-blue-200 bg-blue-50/95 px-4 py-2.5 backdrop-blur">
           <div className="mx-auto max-w-5xl">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-600">
-              <FileText className="h-3 w-3 text-[#1C3461]" />
-              발급 가능 서류
-              {recommendation.documents.length > 0 ? (
-                <span className="tabular-nums text-slate-500">
-                  ({recommendation.documentCount}개)
-                </span>
-              ) : null}
-            </div>
+            <DocsHeader count={recommendation.documents.length > 0 ? recommendation.documentCount : null} />
             {recommendation.documents.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 사건 유형을 선택하시면 발급 가능한 서류가 표시됩니다.
               </p>
             ) : (
-              <ul className="flex max-h-20 flex-col gap-1 overflow-y-auto pr-1">
+              <ul className="flex max-h-[4.5rem] flex-wrap gap-1.5 overflow-y-auto pr-1">
                 {recommendation.documents.map((d) => (
-                  <li
-                    key={d.name}
-                    className={`flex items-start gap-1.5 text-xs leading-snug ${
-                      d.active ? "text-slate-700" : "text-slate-400 line-through"
-                    }`}
-                  >
-                    <Check
-                      className={`mt-0.5 h-3 w-3 shrink-0 ${
-                        d.active ? "text-[#1C3461]" : "text-slate-300"
-                      }`}
-                    />
-                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                  </li>
+                  <DocChip key={d.name} name={d.name} active={d.active} />
                 ))}
               </ul>
             )}
@@ -995,6 +976,41 @@ function ApplicantBadge({ count }: { count: number }) {
       <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
       {count.toLocaleString()}명 신청
     </span>
+  );
+}
+
+// 발급 가능 서류 머리줄 — 개수는 바뀔 때마다 살짝 튀어 보이게(key).
+function DocsHeader({ count }: { count: number | null }) {
+  return (
+    <div className="mb-2 flex items-center gap-1.5">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1C3461]">
+        <FileText className="h-3 w-3 text-white" />
+      </span>
+      <span className="text-[13px] font-extrabold text-[#1C3461]">발급 가능 서류</span>
+      {count != null ? (
+        <span
+          key={count}
+          className="animate-in zoom-in-75 rounded-full bg-[#1C3461] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white duration-300"
+        >
+          {count}개
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function DocChip({ name, active }: { name: string; active: boolean }) {
+  return (
+    <li
+      className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-semibold leading-tight ${
+        active
+          ? "border-blue-200 bg-white text-slate-800"
+          : "border-slate-200 bg-white/60 text-slate-400 line-through"
+      }`}
+    >
+      <Check className={`h-3 w-3 shrink-0 ${active ? "text-[var(--color-accent)]" : "text-slate-300"}`} />
+      <span className="min-w-0 truncate">{name}</span>
+    </li>
   );
 }
 
@@ -1740,36 +1756,16 @@ function CartSummary({
 
       {/* 발급 가능 서류 — 모바일 하단 고정 패널과 동일하게, 마지막 단계까지
           가지 않아도 처음부터 어떤 서류를 받게 되는지 보이게 한다. */}
-      <div className="mt-4 border-t border-zinc-100 pt-4">
-        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-          <FileText className="h-3.5 w-3.5 text-[#1C3461]" />
-          발급 가능 서류
-          {recommendation.documents.length > 0 ? (
-            <span className="tabular-nums text-slate-400">
-              ({recommendation.documentCount}개)
-            </span>
-          ) : null}
-        </div>
+      <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
+        <DocsHeader count={recommendation.documents.length > 0 ? recommendation.documentCount : null} />
         {recommendation.documents.length === 0 ? (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             사건 유형을 선택하시면 발급 가능한 서류가 표시됩니다.
           </p>
         ) : (
-          <ul className="flex max-h-32 flex-col gap-1 overflow-y-auto pr-1">
+          <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
             {recommendation.documents.map((d) => (
-              <li
-                key={d.name}
-                className={`flex items-start gap-1.5 text-xs leading-snug ${
-                  d.active ? "text-slate-600" : "text-slate-400 line-through"
-                }`}
-              >
-                <Check
-                  className={`mt-0.5 h-3 w-3 shrink-0 ${
-                    d.active ? "text-[#1C3461]" : "text-slate-300"
-                  }`}
-                />
-                <span className="min-w-0 flex-1">{d.name}</span>
-              </li>
+              <DocChip key={d.name} name={d.name} active={d.active} />
             ))}
           </ul>
         )}
