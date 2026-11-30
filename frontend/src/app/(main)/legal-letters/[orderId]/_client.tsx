@@ -257,8 +257,8 @@ export default function LegalLetterClient({ orderId }: { orderId: number }) {
             {label} 초안이 작성되었습니다
           </p>
           <p className="mt-2 text-sm text-blue-800">
-            현재 담당자가 내용을 검토하고 있습니다. 검토가 끝나면 신청하신 이메일로 알려드리고,
-            마이페이지에서도 바로 다운로드하실 수 있습니다.
+            현재 담당자가 내용을 검토하고 있습니다. 검토가 끝나면 마이페이지 › 내 서류에서
+            바로 다운로드하실 수 있습니다.
           </p>
           <div className="mt-6 rounded-xl bg-white/70 p-4 text-left">
             <p className="text-sm font-bold text-slate-800">빠뜨린 내용이 있으신가요?</p>

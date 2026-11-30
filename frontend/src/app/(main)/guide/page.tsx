@@ -247,7 +247,7 @@ export default function GuidePage() {
               발급되기 전까지는 설문 내용을 고칠 수 있어요.
             </Bullet>
             <Bullet>
-              의견서가 발급되면 가입하신 이메일로도 알림과 다운로드 링크를 보내 드려요.
+              의견서는 설문 제출 후 1~2영업일 이내에 마이페이지에 올려 드려요.
             </Bullet>
             <Bullet>
               의견서와 함께 <b>자기성찰 리포트, 교육이수 소감문, CBT 자가진단 검사지, 양형자료 준비 가이드북</b>을
@@ -256,7 +256,7 @@ export default function GuidePage() {
           </ul>
           <WhereBox
             path={["마이페이지", "심리상담", "의견서 다운로드"]}
-            alt={["마이페이지 › 내 서류", "이메일로 받은 링크"]}
+            alt={["마이페이지 › 내 서류"]}
           />
         </ProductSection>
 
@@ -288,7 +288,7 @@ export default function GuidePage() {
               },
               {
                 title: "PDF 발급",
-                body: <>완성되면 이메일로 알려 드려요. 출력해서 마지막에 직접 서명해 제출하시면 됩니다.</>,
+                body: <>완성되면 마이페이지에 올려 드려요. 출력해서 마지막에 직접 서명해 제출하시면 됩니다.</>,
               },
             ]}
           />
@@ -296,7 +296,7 @@ export default function GuidePage() {
             최종본이 나오기 전까지는 <b>제출한 내용 수정하기</b>로 답변을 고칠 수 있어요. 최종본이 나온 뒤에는
             1:1 문의로 요청해 주세요.
           </Callout>
-          <WhereBox path={["마이페이지", "내 서류", "반성문 PDF · 탄원서 PDF"]} alt={["이메일로 받은 링크"]} />
+          <WhereBox path={["마이페이지", "내 서류", "반성문 PDF · 탄원서 PDF"]} />
         </ProductSection>
 
         {/* 구속수용자 */}
@@ -335,13 +335,13 @@ export default function GuidePage() {
               },
               {
                 title: "수료증 발급",
-                body: <>확인되면 수용자 이름으로 수료증·서약서를 발급하고 이메일로 알려 드려요.</>,
+                body: <>확인되면 수용자 이름으로 수료증·서약서를 발급해 마이페이지에 올려 드려요.</>,
               },
             ]}
           />
           <WhereBox
             path={["마이페이지", "내 강의실 맨 위", "구속수용자 교육 수료증"]}
-            alt={["마이페이지 › 내 서류", "구속수용자 교육 신청 내역 페이지", "이메일로 받은 링크"]}
+            alt={["마이페이지 › 내 서류", "구속수용자 교육 신청 내역 페이지"]}
           />
         </ProductSection>
 
@@ -356,7 +356,7 @@ export default function GuidePage() {
               { icon: <Download className="h-4 w-4" />, name: "내 서류", desc: "받을 수 있는 서류와 준비 중인 서류를 한곳에" },
               { icon: <FileText className="h-4 w-4" />, name: "심리상담", desc: "설문 작성, 진행 상태, 의견서·부가 자료" },
               { icon: <CreditCard className="h-4 w-4" />, name: "결제 내역", desc: "결제·가상계좌 정보, 환불 신청" },
-              { icon: <MessageSquare className="h-4 w-4" />, name: "1:1 문의", desc: "본인만 보는 문의, 답변은 이메일로도" },
+              { icon: <MessageSquare className="h-4 w-4" />, name: "1:1 문의", desc: "본인만 보는 문의, 답변은 마이페이지에서 확인" },
             ].map((t) => (
               <div key={t.name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
