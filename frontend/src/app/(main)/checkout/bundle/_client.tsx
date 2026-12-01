@@ -16,7 +16,13 @@ import {
 } from "@/lib/api";
 import { getCookie, LAWYER_REFERRAL_COOKIE } from "@/lib/cookies";
 import type { CourseDetail } from "@/types/course";
-import { PAYMENT_METHOD_LABEL, type LawyerPartnerPublic, type PaymentMethod } from "@/types/order";
+import {
+  PAYMENT_METHOD_LABEL,
+  type DepositAccount,
+  type LawyerPartnerPublic,
+  type PaymentMethod,
+} from "@/types/order";
+import { DepositPanel, useDepositorName } from "@/components/checkout/DepositPanel";
 import { counselingDisplayTitle } from "@/types/counseling";
 import { LEGAL_LETTER_LABEL, type LegalLetterInfo, type LegalLetterType } from "@/types/legalLetter";
 import {
@@ -64,11 +70,18 @@ export default function CheckoutBundleClient() {
   const [courses, setCourses] = useState<CourseDetail[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [easyPay, setEasyPay] = useState(false);
+  const [depositAccount, setDepositAccount] = useState<DepositAccount | null>(null);
+  const [depositorName, setDepositorName] = useDepositorName();
   useEffect(() => {
     getPaymentOptions()
-      .then((o) => setEasyPay(o.easy_pay))
+      .then((o) => {
+        setEasyPay(o.easy_pay);
+        setDepositAccount(o.deposit);
+      })
       .catch(() => {});
   }, []);
+  const methods: PaymentMethod[] = depositAccount ? [...PAYMENT_METHODS, "deposit"] : PAYMENT_METHODS;
+  const isDeposit = paymentMethod === "deposit";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -246,6 +259,10 @@ export default function CheckoutBundleClient() {
 
   async function handleCheckout() {
     if (courses.length === 0 && selectedLetters.length === 0) return;
+    if (isDeposit && !depositorName.trim()) {
+      setPaymentFailMessage("입금자명을 적어 주세요.");
+      return;
+    }
     setSubmitting(true);
     setPaymentFailMessage(null);
     try {
@@ -254,7 +271,14 @@ export default function CheckoutBundleClient() {
         payment_method: paymentMethod,
         legal_letters: selectedLetters,
         lawyer_referral_code: verifiedPartner ? lawyerCode.trim() : null,
+        ...(isDeposit ? { depositor_name: depositorName.trim() } : {}),
       });
+
+      // 직접 무통장입금은 토스를 거치지 않는다 — 입금 안내 화면으로.
+      if (isDeposit) {
+        router.push(`/checkout/pending?bundle_id=${encodeURIComponent(bundle.bundle_id)}`);
+        return;
+      }
 
       // 강의 전용 토스 상점 키를 서버가 내려준다(없으면 기본 키).
       const tossClientKey = bundle.toss_client_key ?? process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY;
@@ -485,8 +509,8 @@ export default function CheckoutBundleClient() {
                 </div>
                 <h2 className="font-sans text-xl font-bold text-slate-900">결제 수단</h2>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                {PAYMENT_METHODS.map((m) => {
+              <div className={`grid gap-3 ${methods.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+                {methods.map((m) => {
                   const selected = paymentMethod === m;
                   return (
                     <label
@@ -516,6 +540,14 @@ export default function CheckoutBundleClient() {
                   );
                 })}
               </div>
+
+              {isDeposit && depositAccount ? (
+                <DepositPanel
+                  account={depositAccount}
+                  depositorName={depositorName}
+                  onDepositorNameChange={setDepositorName}
+                />
+              ) : null}
 
               {easyPay ? (
                 <div className="mt-6">
@@ -703,12 +735,16 @@ export default function CheckoutBundleClient() {
                     </span>
                   ) : (
                     <>
-                      <span>{total.toLocaleString()}원 결제하기</span>
+                      <span>
+                        {isDeposit
+                          ? `${total.toLocaleString()}원 무통장입금 신청`
+                          : `${total.toLocaleString()}원 결제하기`}
+                      </span>
                       <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
                     </>
                   )}
                 </button>
-                <PaymentTrustNote className="mt-3 justify-center" />
+                {isDeposit ? null : <PaymentTrustNote className="mt-3 justify-center" />}
 
                 {!process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ? (
                   <p className="mt-4 text-center text-xs font-medium text-amber-600 bg-amber-50 rounded-lg py-2">

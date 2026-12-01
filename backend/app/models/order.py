@@ -18,7 +18,10 @@ class PaymentMethod(str, enum.Enum):
     SAMSUNGPAY = "samsungpay"
     MOBILE_PHONE = "mobile_phone"
     TRANSFER = "transfer"
+    # 토스 가상계좌(예전 아임웹 직접 무통장 입금 건도 이 값, toss_payment_key 없음).
     BANK_TRANSFER = "bank_transfer"
+    # 직접 무통장입금 — 회사 통장으로 받고 관리자가 입금 확인(2026-12, app/core/bank_deposit.py).
+    DEPOSIT = "deposit"
 
 
 class OrderStatus(str, enum.Enum):
@@ -78,6 +81,9 @@ class Order(Base):
     va_customer_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     va_due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     va_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # 직접 무통장입금(DEPOSIT) — 손님이 적은 입금자명과 입금 기한.
+    depositor_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    deposit_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 묶음결제(여러 강의를 한 번의 결제로 + 10만원 이상 할인)로 생성된 경우,
     # 같은 결제 세션에 속한 주문들을 하나로 묶어 식별하는 랜덤 토큰.
     # 단일 강의 주문은 None.

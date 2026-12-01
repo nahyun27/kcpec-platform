@@ -60,6 +60,9 @@ export type AdminOrderRow = {
   bundle_id: string | null;
   // 토스 가상계좌 결제 건(예전 직접 무통장 입금과 구분).
   is_virtual_account?: boolean;
+  // 직접 무통장입금 — 입금자명·입금 기한.
+  depositor_name?: string | null;
+  deposit_due_at?: string | null;
   // 결제 시 선택한 변호사 리퍼럴 — "{법무법인명} {변호사명}", 없으면 null.
   lawyer_partner_name: string | null;
 };
@@ -118,6 +121,7 @@ export type AdminActivity = {
 
 export type AdminTodoCounts = {
   pending_bank_transfer: number;
+  pending_deposit?: number;
   counseling_draft_review: number;
   unanswered_qna: number;
   detention_to_process?: number;

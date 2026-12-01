@@ -51,6 +51,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { CourseThumbnail } from "@/components/CourseThumbnail";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { VirtualAccountNotice } from "@/components/features/VirtualAccountNotice";
+import { DepositNotice } from "@/components/features/DepositNotice";
 import { DetentionCertificates } from "@/components/features/DetentionCertificates";
 import { BundleRefundControl, RefundRequestControl } from "@/components/features/RefundRequestControl";
 import { buildOverview, COUNSELING_BONUS_MATERIALS, DocumentsTab, OverviewStrip } from "./_documents";
@@ -149,6 +150,7 @@ export default function MyPageClient() {
       orders.filter(
         (o) =>
           o.status !== "pending" ||
+          o.payment_method === "deposit" ||
           (o.payment_method === "bank_transfer" && Boolean(o.va_account_number)),
       ),
     [orders],
@@ -1286,6 +1288,7 @@ function OrderRow({
   const isPaid = order.status === "paid";
   const isPendingBankTransfer =
     order.status === "pending" && order.payment_method === "bank_transfer";
+  const isPendingDeposit = order.status === "pending" && order.payment_method === "deposit";
   const isCounseling = order.order_type === "counseling";
   // 결제 내역이 너무 길어(주문마다 큰 카드) 결제 완료 건은 요약 한 줄만
   // 보이고 눌러야 펼쳐지게(2026-11). 입금 대기는 계좌 안내가 필요해 항상 펼침.
@@ -1323,6 +1326,22 @@ function OrderRow({
               {!hasCounseling ? <CounselingUpsell /> : null}
             </>
           )}
+        </div>
+      ) : isPendingDeposit ? (
+        <div className="flex flex-col gap-4 p-6 bg-white">
+          <DepositNotice order={order} amount={order.amount} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm leading-relaxed text-slate-500">
+              아직 입금 전이거나 실수로 신청하셨다면 주문을 취소할 수 있습니다.
+            </p>
+            <button
+              type="button"
+              onClick={() => onCancel(order.id)}
+              className="shrink-0 rounded-lg border border-red-200 bg-white px-5 py-2.5 text-sm font-bold text-red-600 shadow-sm transition-colors hover:bg-red-50"
+            >
+              주문 취소
+            </button>
+          </div>
         </div>
       ) : isPendingBankTransfer ? (
         <div className="flex flex-col gap-4 p-6 bg-white">
@@ -1509,6 +1528,7 @@ function BundleOrderGroup({
   const isPaid = first.status === "paid";
   const isPendingBankTransfer =
     first.status === "pending" && first.payment_method === "bank_transfer";
+  const isPendingDeposit = first.status === "pending" && first.payment_method === "deposit";
   const totalAmount = orders.reduce((sum, o) => sum + o.amount, 0);
   const [open, setOpen] = useState(false);
 
@@ -1558,6 +1578,23 @@ function BundleOrderGroup({
               <CounselingUpsell />
             </div>
           ) : null}
+        </div>
+      ) : isPendingDeposit ? (
+        <div className="flex flex-col gap-4 p-6 bg-white">
+          <DepositNotice order={first} amount={totalAmount} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm leading-relaxed text-slate-500">
+              입금이 확인되면 묶음 전체가 한 번에 열립니다. 아직 입금 전이거나 실수로
+              신청하셨다면 묶음 전체를 취소할 수 있습니다.
+            </p>
+            <button
+              type="button"
+              onClick={() => onCancel(first.id)}
+              className="shrink-0 rounded-lg border border-red-200 bg-white px-5 py-2.5 text-sm font-bold text-red-600 shadow-sm transition-colors hover:bg-red-50"
+            >
+              묶음 전체 취소
+            </button>
+          </div>
         </div>
       ) : isPendingBankTransfer ? (
         <div className="flex flex-col gap-4 p-6 bg-white">

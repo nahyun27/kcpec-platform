@@ -19,10 +19,11 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import String, and_, delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.admin import require_admin
+from app.core.bank_deposit import expire_overdue_deposits
 from app.core.cert_sequence import reserve_next_sequence
 from app.core.config import settings
 from app.core.toss import secret_key_for_mid
@@ -185,6 +186,8 @@ def _row_from_order(
         is_virtual_account=(
             o.payment_method == PaymentMethod.BANK_TRANSFER and bool(o.toss_payment_key)
         ),
+        depositor_name=o.depositor_name,
+        deposit_due_at=o.deposit_due_at,
         lawyer_partner_name=(
             f"{lawyer_partner.law_firm_name} {lawyer_partner.lawyer_name}"
             if lawyer_partner
@@ -790,6 +793,7 @@ def _order_query_for_admin(db: Session, *, status_filter: OrderStatus | None):
                     Order.payment_method == PaymentMethod.BANK_TRANSFER,
                     Order.va_account_number.is_not(None),
                 ),
+                Order.payment_method == PaymentMethod.DEPOSIT,
             )
         )
     )
@@ -805,6 +809,8 @@ def list_orders(
     size: int = Query(default=20, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> AdminOrdersResponse:
+    if expire_overdue_deposits(db):
+        db.commit()
     count_stmt = select(func.count(Order.id)).where(
         or_(
             Order.status != OrderStatus.PENDING,
@@ -812,6 +818,7 @@ def list_orders(
                 Order.payment_method == PaymentMethod.BANK_TRANSFER,
                 Order.va_account_number.is_not(None),
             ),
+            Order.payment_method == PaymentMethod.DEPOSIT,
         )
     )
     if status_filter is not None:
@@ -1814,12 +1821,24 @@ def admin_stats(db: Session = Depends(get_db)) -> AdminStats:
     recent_activities = activities[:5]
 
     # "할 일" 배너용 — 지금 관리자가 실제로 처리해야 하는 항목 수.
+    if expire_overdue_deposits(db):
+        db.commit()
     pending_bank_transfer = (
         db.scalar(
             select(func.count(Order.id)).where(
                 Order.status == OrderStatus.PENDING,
                 Order.payment_method == PaymentMethod.BANK_TRANSFER,
                 Order.va_account_number.is_not(None),
+            )
+        )
+        or 0
+    )
+    # 직접 무통장입금 — 관리자가 통장을 보고 「입금 확인」을 눌러야 한다(묶음은 1건으로).
+    pending_deposit = (
+        db.scalar(
+            select(func.count(func.distinct(func.coalesce(Order.bundle_id, func.cast(Order.id, String))))).where(
+                Order.status == OrderStatus.PENDING,
+                Order.payment_method == PaymentMethod.DEPOSIT,
             )
         )
         or 0
@@ -1890,6 +1909,7 @@ def admin_stats(db: Session = Depends(get_db)) -> AdminStats:
         detention_to_process=detention_to_process,
         legal_letter_review=legal_letter_review,
         pending_bank_transfer=pending_bank_transfer,
+        pending_deposit=pending_deposit,
         counseling_draft_review=counseling_draft_review,
         unanswered_qna=unanswered_qna,
     )

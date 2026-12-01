@@ -10,6 +10,8 @@ class OrderCreate(BaseModel):
     course_id: int
     payment_method: PaymentMethod
     amount: int = Field(ge=0)
+    # 직접 무통장입금(DEPOSIT)일 때만 — 손님이 입금할 때 쓸 이름.
+    depositor_name: str | None = Field(default=None, max_length=100)
 
 
 class OrderResponse(BaseModel):
@@ -34,6 +36,9 @@ class OrderResponse(BaseModel):
     va_bank_code: str | None = None
     va_customer_name: str | None = None
     va_due_date: datetime | None = None
+    # 직접 무통장입금(DEPOSIT) — 입금자명과 입금 기한.
+    depositor_name: str | None = None
+    deposit_due_at: datetime | None = None
     # 이 주문을 결제할 때 쓸 토스 클라이언트 키. None 이면 기본 키.
     toss_client_key: str | None = None
     # 고객 환불 신청(2026-11) — 마이페이지 "환불 신청" 버튼 노출/상태 표시용.
@@ -65,6 +70,8 @@ class BundleCreateRequest(BaseModel):
     legal_letters: list[Literal["repentance", "petition"]] = []
     # 결제 시 입력한 변호사 사무실 추천 코드 — 유효하면 10% 추가 할인(2026-10).
     lawyer_referral_code: str | None = None
+    # 직접 무통장입금(DEPOSIT)일 때만.
+    depositor_name: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")
     def _require_at_least_one_item(self) -> "BundleCreateRequest":

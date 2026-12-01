@@ -6,11 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Loader2 } from "lucide-react";
-import { applyDetention, getDetentionInfo, tokenStorage } from "@/lib/api";
+import { applyDetention, getDetentionInfo, getPaymentOptions, tokenStorage } from "@/lib/api";
 import { TIER_SORT_INDEX } from "@/lib/courseTiers";
 import type { DetentionCourse, DetentionInfo } from "@/types/detention";
 import { counselingDisplayTitle } from "@/types/counseling";
-import { PAYMENT_METHOD_LABEL, type PaymentMethod } from "@/types/order";
+import { PAYMENT_METHOD_LABEL, type DepositAccount, type PaymentMethod } from "@/types/order";
+import { DepositPanel, useDepositorName } from "@/components/checkout/DepositPanel";
 import { BirthDateInput, formatBirthKorean } from "@/components/ui/BirthDateInput";
 import { useDialog } from "@/components/ui/DialogProvider";
 
@@ -103,6 +104,15 @@ export default function DetentionClient() {
   const [selected, setSelected] = useState<number[]>([]);
   const [ownSelected, setOwnSelected] = useState<number[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
+  const [depositAccount, setDepositAccount] = useState<DepositAccount | null>(null);
+  const [depositorName, setDepositorName] = useDepositorName();
+  useEffect(() => {
+    getPaymentOptions()
+      .then((o) => setDepositAccount(o.deposit))
+      .catch(() => {});
+  }, []);
+  const methods: PaymentMethod[] = depositAccount ? [...PAYMENT_METHODS, "deposit"] : PAYMENT_METHODS;
+  const isDeposit = paymentMethod === "deposit";
   const [form, setForm] = useState({
     inmate_name: "",
     inmate_birth: "",
@@ -217,6 +227,10 @@ export default function DetentionClient() {
       setError("수용자 생년월일 8자리를 정확히 입력해 주세요.");
       return;
     }
+    if (isDeposit && !depositorName.trim()) {
+      setError("입금자명을 적어 주세요.");
+      return;
+    }
     const ok = await dialog.confirm(
       `수료증에 아래 정보가 그대로 인쇄됩니다.\n\n수용자 성명: ${form.inmate_name.trim()}\n생년월일: ${formatBirthKorean(form.inmate_birth)}\n\n정확한가요?`,
       { title: "수용자 정보를 확인해 주세요", confirmText: "맞아요, 계속하기", cancelText: "다시 확인할게요" },
@@ -232,7 +246,14 @@ export default function DetentionClient() {
         postal_code: form.postal_code || undefined,
         delivery_note: form.delivery_note || undefined,
         agree_privacy: agree,
+        ...(isDeposit ? { depositor_name: depositorName.trim() } : {}),
       });
+
+      // 직접 무통장입금은 토스를 거치지 않는다 — 입금 안내 화면으로.
+      if (isDeposit) {
+        router.push(`/checkout/pending?bundle_id=${encodeURIComponent(bundle.bundle_id)}&kind=detention`);
+        return;
+      }
 
       const tossClientKey = bundle.toss_client_key ?? process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY;
       if (!tossClientKey) {
@@ -431,8 +452,8 @@ export default function DetentionClient() {
 
         <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
           <h2 className="flex items-center gap-2.5 font-sans text-xl font-bold text-slate-900"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[13px] font-extrabold text-white">5</span>결제</h2>
-          <div className="grid grid-cols-3 gap-3">
-            {PAYMENT_METHODS.map((m) => (
+          <div className={`grid gap-3 ${methods.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+            {methods.map((m) => (
               <label
                 key={m}
                 className={`cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-bold ${
@@ -447,6 +468,13 @@ export default function DetentionClient() {
               </label>
             ))}
           </div>
+          {isDeposit && depositAccount ? (
+            <DepositPanel
+              account={depositAccount}
+              depositorName={depositorName}
+              onDepositorNameChange={setDepositorName}
+            />
+          ) : null}
 
           <div className="space-y-2 rounded-2xl border border-zinc-200 bg-white p-5 text-sm">
             <div className="flex justify-between text-slate-600">
@@ -501,10 +529,12 @@ export default function DetentionClient() {
                 <Loader2 className="h-5 w-5 animate-spin" /> 처리 중...
               </>
             ) : (
-              `${total.toLocaleString()}원 결제하기`
+              isDeposit
+                ? `${total.toLocaleString()}원 무통장입금 신청`
+                : `${total.toLocaleString()}원 결제하기`
             )}
           </button>
-          <PaymentTrustNote className="justify-center" />
+          {isDeposit ? null : <PaymentTrustNote className="justify-center" />}
           <p className="text-xs leading-relaxed text-zinc-500">
             교육자료는 결제 확인 후 즉시 발송 준비에 들어가며(신청 당일~다음 날 발송), 수용시설 사정에
             따라 도착까지 시일이 걸릴 수 있습니다. 수료증은 교육자료 발송 7일 후 신청하신 분이

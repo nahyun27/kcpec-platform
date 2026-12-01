@@ -148,7 +148,9 @@ def check_eligibility(db: Session, order: Order, course: Course | None = None) -
     ):
         return "강의 상품만 온라인으로 환불 신청할 수 있습니다. 1:1 문의로 요청해 주세요."
     # 예전 아임웹 직접 무통장 입금 건은 토스를 거치지 않아 자동 환불이 안 된다.
-    if order.payment_method == PaymentMethod.BANK_TRANSFER and not order.toss_payment_key:
+    if order.payment_method == PaymentMethod.DEPOSIT or (
+        order.payment_method == PaymentMethod.BANK_TRANSFER and not order.toss_payment_key
+    ):
         return "이 결제 건은 1:1 문의로 환불을 요청해 주세요."
     # 결제 후 7일이 지나면 온라인 신청 불가(2026-11-17 고객사 결정). 관리자
     # 환불·이미 접수된 신청 승인은 이 검사를 거치지 않는다.

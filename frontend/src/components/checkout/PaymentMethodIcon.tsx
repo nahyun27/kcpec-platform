@@ -1,4 +1,4 @@
-import { CreditCard, Landmark, Smartphone, Zap } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Smartphone, Zap } from "lucide-react";
 import type { PaymentMethod } from "@/types/order";
 
 // 결제 수단 버튼 아이콘 — 강의 단건·묶음 결제 화면이 같이 쓴다.
@@ -66,5 +66,6 @@ export function PaymentMethodIcon({
   if (method === "mobile_phone") return <Smartphone className={cls} />;
   if (method === "transfer") return <Zap className={cls} />;
   if (method === "bank_transfer") return <Landmark className={cls} />;
+  if (method === "deposit") return <Banknote className={cls} />;
   return <CreditCard className={cls} />;
 }

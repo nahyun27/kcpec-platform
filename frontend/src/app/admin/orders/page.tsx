@@ -150,11 +150,20 @@ function AdminOrdersPage() {
   }, [filter, page]);
 
   async function handleConfirm(row: AdminOrderRow) {
-    if (
-      !(await dialog.confirm(
-        `주문 #${row.id} (${row.name ?? row.username})의 입금을 확인 처리하시겠습니까?`,
-      ))
-    )
+    // 직접 무통장입금은 통장에 찍힌 이름·금액과 맞춰 보도록 입금자명과 묶음 합계를 보여준다.
+    const group = row.bundle_id
+      ? (data?.items ?? []).filter((o) => o.bundle_id === row.bundle_id)
+      : [row];
+    const sum = group.reduce((acc, o) => acc + o.amount, 0);
+    const msg =
+      row.payment_method === "deposit"
+        ? `입금자명 ${row.depositor_name ?? "-"} · ${sum.toLocaleString()}원${
+            group.length > 1 ? ` (묶음 ${group.length}건 합계)` : ""
+          }\n\n통장에 이 이름과 금액으로 입금된 걸 확인하셨나요? 확인하면 바로 수강이 열립니다.${
+            row.status === "cancelled" ? "\n\n입금 기한이 지나 자동 취소된 주문입니다. 늦게 입금된 경우에만 확인해 주세요." : ""
+          }`
+        : `주문 #${row.id} (${row.name ?? row.username})의 입금을 확인 처리하시겠습니까?`;
+    if (!(await dialog.confirm(msg, { title: "입금 확인", confirmText: "입금 확인" })))
       return;
     setConfirmingId(row.id);
     try {
@@ -204,8 +213,8 @@ function AdminOrdersPage() {
       .join("\n");
     const paymentNote = preview.is_virtual_account
       ? "다음 화면에서 고객 환불계좌를 입력하면 토스가 그 계좌로 자동 입금합니다."
-      : row.payment_method === "bank_transfer"
-        ? "예전 직접 무통장 입금 건이라 자동 환불이 안 됩니다. 고객 계좌로 직접 이체해 주세요."
+      : row.payment_method === "bank_transfer" || row.payment_method === "deposit"
+        ? "무통장 입금 건이라 자동 환불이 안 됩니다. 고객 계좌로 직접 이체해 주세요."
         : "토스 결제가 자동으로 취소되어 고객에게 실제 환불됩니다.";
     if (
       !(await dialog.confirm(
@@ -246,7 +255,9 @@ function AdminOrdersPage() {
     // (2026-11) 토스 가상계좌 건은 환불받을 계좌를 입력하면 토스가 자동 입금한다.
     // 예전 아임웹 직접 무통장 입금 건(토스 미경유)만 계좌로 직접 이체해야 한다.
     const paymentNote =
-      row.payment_method !== "bank_transfer"
+      row.payment_method === "deposit"
+        ? "무통장입금(회사 통장) 건이라 자동 환불이 안 됩니다. 고객 계좌로 직접 이체해 주세요."
+        : row.payment_method !== "bank_transfer"
         ? "토스 결제가 자동으로 취소되어 고객에게 실제 환불됩니다."
         : row.is_virtual_account
           ? "다음 화면에서 고객 환불계좌를 입력하면 토스가 그 계좌로 자동 입금합니다."
@@ -313,7 +324,7 @@ function AdminOrdersPage() {
       <header>
         <h1 className="font-sans text-2xl font-bold text-[var(--color-primary)]">주문</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          전체 주문 내역 / 가상계좌 입금 확인 / 발급 문서 조회
+          전체 주문 내역 / 무통장입금 확인 / 발급 문서 조회
           {data ? <> · 총 {data.total.toLocaleString()}건</> : null}
         </p>
       </header>
@@ -361,7 +372,10 @@ function AdminOrdersPage() {
             <tbody className="divide-y divide-slate-100">
               {data.items.map((r, idx) => {
                 const isPendingBank =
-                  r.status === "pending" && r.payment_method === "bank_transfer";
+                  r.status === "pending" &&
+                  (r.payment_method === "bank_transfer" || r.payment_method === "deposit");
+                // 직접 무통장입금은 기한이 지나 자동 취소된 뒤 늦게 입금될 수 있어 취소 건도 확인 가능.
+                const isLateDeposit = r.status === "cancelled" && r.payment_method === "deposit";
                 const meta = rowMeta[idx];
                 const isBundled = !!meta;
                 return (
@@ -451,6 +465,16 @@ function AdminOrdersPage() {
                       {r.payment_method === "bank_transfer" && !r.is_virtual_account
                         ? "무통장입금"
                         : PAYMENT_METHOD_LABEL[r.payment_method]}
+                      {r.payment_method === "deposit" ? (
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">
+                          입금자 <b className="text-slate-800">{r.depositor_name ?? "-"}</b>
+                          {r.status === "pending" && r.deposit_due_at ? (
+                            <div className="text-slate-400">
+                              기한 {new Date(r.deposit_due_at).toLocaleDateString("ko-KR")}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="font-bold text-slate-900">{r.amount.toLocaleString()}원</div>
@@ -479,6 +503,16 @@ function AdminOrdersPage() {
                             className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-blue-700 disabled:opacity-60"
                           >
                             {confirmingId === r.id ? "처리 중..." : "입금 확인"}
+                          </button>
+                        ) : null}
+                        {isLateDeposit ? (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirm(r)}
+                            disabled={confirmingId === r.id}
+                            className="rounded-md border border-blue-200 px-3 py-1.5 text-[11px] font-bold text-blue-700 shadow-sm hover:bg-blue-50 disabled:opacity-60"
+                          >
+                            {confirmingId === r.id ? "처리 중..." : "늦은 입금 확인"}
                           </button>
                         ) : null}
                         {r.status === "paid" ? (
@@ -510,7 +544,7 @@ function AdminOrdersPage() {
                             {mutatingId === r.id ? "처리 중..." : "주문 취소"}
                           </button>
                         ) : null}
-                        {r.status !== "pending" && r.status !== "paid" ? (
+                        {r.status !== "pending" && r.status !== "paid" && !isLateDeposit ? (
                           <span className="text-xs text-slate-300">—</span>
                         ) : null}
                       </div>
