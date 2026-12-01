@@ -22,7 +22,8 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   samsungpay: "삼성페이",
   mobile_phone: "휴대폰 결제",
   transfer: "실시간 계좌이체",
-  bank_transfer: "가상계좌",
+  // 어르신들이 「무통장입금」을 찾아서 이름을 같이 보여준다(2026-12, 고객사 요청).
+  bank_transfer: "가상계좌(무통장입금)",
 };
 
 export type OrderStatus = "pending" | "paid" | "cancelled" | "refunded";

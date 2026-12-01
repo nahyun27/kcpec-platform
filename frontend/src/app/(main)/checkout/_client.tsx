@@ -329,7 +329,7 @@ export default function CheckoutPage() {
                         className="sr-only"
                       />
                       <PaymentMethodIcon method={m} selected={selected} />
-                      <span className="text-[13px] font-bold sm:text-sm">{PAYMENT_METHOD_LABEL[m]}</span>
+                      <span className="break-keep text-[13px] font-bold sm:text-sm">{PAYMENT_METHOD_LABEL[m]}</span>
                       {selected && (
                         <div className="absolute top-2 right-2 text-[var(--color-primary)]">
                           <CheckCircle2 className="h-4 w-4" />

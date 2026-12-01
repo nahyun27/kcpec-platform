@@ -435,7 +435,7 @@ export default function DetentionClient() {
             {PAYMENT_METHODS.map((m) => (
               <label
                 key={m}
-                className={`cursor-pointer rounded-xl border-2 p-3 text-center text-sm font-bold ${
+                className={`cursor-pointer break-keep rounded-xl border-2 px-1.5 py-3 text-center text-[13px] font-bold sm:text-sm ${
                   paymentMethod === m
                     ? "border-[var(--color-primary)] bg-[var(--color-primary)]/5 text-[var(--color-primary)]"
                     : "border-zinc-200 bg-white text-slate-600"
@@ -443,7 +443,15 @@ export default function DetentionClient() {
               >
                 <input type="radio" name="pm" className="sr-only" checked={paymentMethod === m}
                   onChange={() => setPaymentMethod(m)} />
-                {PAYMENT_METHOD_LABEL[m]}
+                {m === "bank_transfer" ? (
+                  // 좁은 폰에서 "(무통장입금)"이 글자 중간에서 끊기지 않게 줄을 나눠 둔다.
+                  <>
+                    가상계좌
+                    <span className="block whitespace-nowrap text-[11px] sm:inline sm:text-sm">(무통장입금)</span>
+                  </>
+                ) : (
+                  PAYMENT_METHOD_LABEL[m]
+                )}
               </label>
             ))}
           </div>

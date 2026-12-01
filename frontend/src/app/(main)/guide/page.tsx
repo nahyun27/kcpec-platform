@@ -382,12 +382,12 @@ export default function GuidePage() {
             <InfoCard icon={<CreditCard className="h-5 w-5" />} title="신용·체크카드 / 간편결제">
               카카오페이, 네이버페이, 토스페이, 삼성페이, 페이코 등 간편결제를 쓸 수 있어요.
             </InfoCard>
-            <InfoCard icon={<ReceiptText className="h-5 w-5" />} title="실시간 계좌이체 / 가상계좌">
-              가상계좌는 입금 기한 안에 입금하시면 자동으로 확인돼요. 따로 연락하실 필요 없어요.
+            <InfoCard icon={<ReceiptText className="h-5 w-5" />} title="실시간 계좌이체 / 가상계좌(무통장입금)">
+              가상계좌(무통장입금)를 고르면 입금할 계좌번호가 나와요. 은행 앱·ATM·은행 창구에서 기한 안에 그 계좌로 입금하시면 자동으로 확인돼요. 따로 연락하실 필요 없어요.
             </InfoCard>
           </div>
           <p className="text-sm text-slate-500">
-            심리상담을 단독으로 신청하면 카드 결제창이 열려요. 구속수용자 교육은 카드·계좌이체·가상계좌로
+            심리상담을 단독으로 신청하면 카드 결제창이 열려요. 구속수용자 교육은 카드·계좌이체·가상계좌(무통장입금)로
             결제할 수 있어요.
           </p>
         </Section>

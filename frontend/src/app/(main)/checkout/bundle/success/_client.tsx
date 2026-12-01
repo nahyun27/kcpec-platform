@@ -83,7 +83,7 @@ export default function CheckoutBundleSuccessPage() {
         ) : orders[0]?.va_account_number ? (
           <>
             <p className="font-sans text-2xl font-bold text-[var(--color-primary)]">
-              가상계좌가 발급되었습니다
+              무통장입금 계좌가 발급되었습니다
             </p>
             <p className="mt-3 text-sm text-zinc-600">
               강의 {orders.length}건 · 총 {total.toLocaleString()}원
