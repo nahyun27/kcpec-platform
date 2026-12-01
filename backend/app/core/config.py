@@ -46,13 +46,9 @@ class Settings(BaseSettings):
     TOSS_COUNSELING_CLIENT_KEY: str | None = None
     TOSS_COUNSELING_SECRET_KEY: str | None = None
 
-    # 직접 무통장입금(회사 통장, 2026-12). 세 값이 모두 있어야 결제 화면에
-    # 「무통장입금」이 보인다. 입금 확인은 관리자 주문 화면의 「입금 확인」.
-    BANK_DEPOSIT_BANK: str = ""
-    BANK_DEPOSIT_ACCOUNT: str = ""
-    BANK_DEPOSIT_HOLDER: str = ""
-    # 신청일 포함 며칠 안에 입금해야 하는지(그날 23:59 KST까지). 지나면 자동 취소.
-    BANK_DEPOSIT_DUE_DAYS: int = 3
+    BANK_TRANSFER_ACCOUNT: str = (
+        "국민은행 123-456-789012 (예금주: 한국범죄예방교육센터)"
+    )
 
     # 의견서 초안 생성 LLM. Gemini 우선; 미설정 시 dummy fallback.
     # "-latest" 별칭 사용 — 특정 버전(예: gemini-2.5-flash)을 못 박으면

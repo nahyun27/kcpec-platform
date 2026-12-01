@@ -9,9 +9,7 @@ export type PaymentMethod =
   | "samsungpay"
   | "mobile_phone"
   | "transfer"
-  | "bank_transfer"
-  // 직접 무통장입금 — 회사 통장으로 입금, 관리자가 입금 확인(2026-12).
-  | "deposit";
+  | "bank_transfer";
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   card: "신용/체크카드",
@@ -25,15 +23,6 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   mobile_phone: "휴대폰 결제",
   transfer: "실시간 계좌이체",
   bank_transfer: "가상계좌",
-  deposit: "무통장입금",
-};
-
-// 직접 무통장입금 계좌(/orders/payment-options). null 이면 무통장입금 버튼을 숨긴다.
-export type DepositAccount = {
-  bank: string;
-  account_number: string;
-  holder: string;
-  due_days: number;
 };
 
 export type OrderStatus = "pending" | "paid" | "cancelled" | "refunded";
@@ -59,9 +48,6 @@ export type OrderResponse = {
   va_bank_code?: string | null;
   va_customer_name?: string | null;
   va_due_date?: string | null;
-  // 직접 무통장입금 — 입금자명·입금 기한.
-  depositor_name?: string | null;
-  deposit_due_at?: string | null;
   // 결제 시 쓸 토스 클라이언트 키(강의 전용 상점). null 이면 기본 키.
   toss_client_key?: string | null;
   // 고객 환불 신청(2026-11)

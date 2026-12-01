@@ -18,7 +18,6 @@ import type {
   LawyerPartnerStatus,
   OrderResponse,
   PaymentMethod,
-  DepositAccount,
   RefundAccountInput,
   RefundCheck,
   BundleRefundCheck,
@@ -218,7 +217,6 @@ export type UserResponse = {
   id: number;
   username: string;
   email: string;
-  name?: string | null;
   birth_date: string | null;
   social_provider: string | null;
   is_active: boolean;
@@ -373,22 +371,15 @@ export async function submitQuiz(
 // ---------- orders / documents -----------------------------------
 
 // 강의 단건결제에서 카카오페이·네이버페이·토스페이를 보여줄지(강의 전용 상점 사용 중일 때만).
-// deposit: 직접 무통장입금 계좌 — null 이면 무통장입금 버튼을 숨긴다.
-export async function getPaymentOptions(): Promise<{
-  easy_pay: boolean;
-  deposit: DepositAccount | null;
-}> {
-  const { data } = await api.get<{ easy_pay: boolean; deposit?: DepositAccount | null }>(
-    "/orders/payment-options",
-  );
-  return { easy_pay: data.easy_pay, deposit: data.deposit ?? null };
+export async function getPaymentOptions(): Promise<{ easy_pay: boolean }> {
+  const { data } = await api.get<{ easy_pay: boolean }>("/orders/payment-options");
+  return data;
 }
 
 export async function createOrder(payload: {
   course_id: number;
   payment_method: PaymentMethod;
   amount: number;
-  depositor_name?: string;
 }): Promise<OrderResponse> {
   const { data } = await api.post<OrderResponse>("/orders", payload);
   return data;
@@ -408,7 +399,6 @@ export async function createOrderBundle(payload: {
   payment_method: PaymentMethod;
   legal_letters?: LegalLetterType[];
   lawyer_referral_code?: string | null;
-  depositor_name?: string;
 }): Promise<BundleCreateResponse> {
   const { data } = await api.post<BundleCreateResponse>("/orders/bundle", payload);
   return data;

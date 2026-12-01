@@ -14,10 +14,8 @@ import {
 import type { CourseDetail } from "@/types/course";
 import {
   PAYMENT_METHOD_LABEL,
-  type DepositAccount,
   type PaymentMethod,
 } from "@/types/order";
-import { DepositPanel, useDepositorName } from "@/components/checkout/DepositPanel";
 import { CheckCircle2, ChevronLeft, Award, ChevronRight, ShieldCheck, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PaymentMethodIcon } from "@/components/checkout/PaymentMethodIcon";
@@ -46,18 +44,11 @@ export default function CheckoutPage() {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [easyPay, setEasyPay] = useState(false);
-  const [depositAccount, setDepositAccount] = useState<DepositAccount | null>(null);
-  const [depositorName, setDepositorName] = useDepositorName();
   useEffect(() => {
     getPaymentOptions()
-      .then((o) => {
-        setEasyPay(o.easy_pay);
-        setDepositAccount(o.deposit);
-      })
+      .then((o) => setEasyPay(o.easy_pay))
       .catch(() => {});
   }, []);
-  const methods: PaymentMethod[] = depositAccount ? [...PAYMENT_METHODS, "deposit"] : PAYMENT_METHODS;
-  const isDeposit = paymentMethod === "deposit";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -133,10 +124,6 @@ export default function CheckoutPage() {
 
   async function handleCheckout() {
     if (!course) return;
-    if (isDeposit && !depositorName.trim()) {
-      setPaymentFailMessage("입금자명을 적어 주세요.");
-      return;
-    }
     setSubmitting(true);
     setPaymentFailMessage(null);
     try {
@@ -144,14 +131,7 @@ export default function CheckoutPage() {
         course_id: course.id,
         payment_method: paymentMethod,
         amount,
-        ...(isDeposit ? { depositor_name: depositorName.trim() } : {}),
       });
-
-      // 직접 무통장입금은 토스를 거치지 않는다 — 입금 안내 화면으로.
-      if (isDeposit) {
-        router.push(`/checkout/pending?order_id=${order.id}`);
-        return;
-      }
 
       // 온라인 강의는 강의 전용 토스 상점 키를 서버가 내려준다(없으면 기본 키).
       const tossClientKey = order.toss_client_key ?? process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY;
@@ -328,8 +308,8 @@ export default function CheckoutPage() {
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-primary)] text-sm font-bold text-white">1</div>
                 <h2 className="font-sans text-xl font-bold text-slate-900">결제 수단</h2>
               </div>
-              <div className={`grid gap-3 ${methods.length > 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
-                {methods.map((m) => {
+              <div className="grid grid-cols-3 gap-3">
+                {PAYMENT_METHODS.map((m) => {
                   const selected = paymentMethod === m;
                   return (
                     <label
@@ -359,14 +339,6 @@ export default function CheckoutPage() {
                   );
                 })}
               </div>
-
-              {isDeposit && depositAccount ? (
-                <DepositPanel
-                  account={depositAccount}
-                  depositorName={depositorName}
-                  onDepositorNameChange={setDepositorName}
-                />
-              ) : null}
 
               {easyPay ? (
                 <div className="mt-6">
@@ -449,16 +421,12 @@ export default function CheckoutPage() {
                     </span>
                   ) : (
                     <>
-                      <span>
-                        {isDeposit
-                          ? `${amount.toLocaleString()}원 무통장입금 신청`
-                          : `${amount.toLocaleString()}원 결제하기`}
-                      </span>
+                      <span>{amount.toLocaleString()}원 결제하기</span>
                       <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
                     </>
                   )}
                 </button>
-                {isDeposit ? null : <PaymentTrustNote className="mt-3 justify-center" />}
+                <PaymentTrustNote className="mt-3 justify-center" />
 
                 {!process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ? (
                   <p className="mt-4 text-center text-xs font-medium text-amber-600 bg-amber-50 rounded-lg py-2">

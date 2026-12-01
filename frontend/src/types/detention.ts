@@ -39,8 +39,6 @@ export type DetentionApplyPayload = {
   contact_phone: string;
   applicant_relation: string;
   agree_privacy: boolean;
-  // 직접 무통장입금일 때만.
-  depositor_name?: string;
 };
 
 export type AdminDetentionOrder = {

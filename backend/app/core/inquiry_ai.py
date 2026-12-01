@@ -66,11 +66,7 @@ ANSWER_GUIDE = dedent(
     - 진도가 안 넘어감: 새로고침 후 재시도, 계속되면 강의명을 알려 달라고 안내.
 
     결제·환불
-    - 가상계좌는 입금하면 자동으로 확인돼 바로 수강이 열림.
-    - 무통장입금(결제수단=deposit, 회사 통장으로 직접 입금)은 관리자가 입금을 확인한 뒤
-      수강이 열림. 영업일 기준 보통 하루 안에 확인. 입금자명이 신청 때 적은 이름과
-      다르면 확인이 늦어질 수 있으니 실제 입금자명을 알려 달라고 안내. 입금 기한이
-      지나면 주문이 자동 취소되지만, 그 뒤에 입금했다면 관리자가 확인해 줄 수 있음.
+    - 가상계좌(무통장)는 입금이 확인되면 자동으로 수강이 열림.
     - 수강을 시작한(진도가 있는) 강의는 환불 불가. 수강 전 강의는 환불 가능.
     - 묶음 결제 중 일부(예: 탄원서만)도 부분 환불 가능.
     - 환불 후 카드사 취소 문자·반영 시점은 카드사마다 다르므로 카드사에 문의.
@@ -182,11 +178,7 @@ def build_account_context(db: Session, user_id: int | None) -> str:
     for o in orders:
         if _v(o.status) in ("pending", "cancelled") and not docs_by_order.get(o.id):
             # 결제창만 열고 나간 미결제 건은 노이즈 — 가상계좌 대기만 남긴다.
-            # 직접 무통장입금은 기한 지나 취소된 뒤 늦게 입금하는 경우가 있어 취소 건도 남긴다.
-            if not (
-                (_v(o.status) == "pending" and _v(o.payment_method) == "bank_transfer")
-                or _v(o.payment_method) == "deposit"
-            ):
+            if not (_v(o.status) == "pending" and _v(o.payment_method) == "bank_transfer"):
                 continue
         parts = [
             f"- 주문#{o.id} {titles.get(o.course_id, '?')}",
@@ -197,10 +189,6 @@ def build_account_context(db: Session, user_id: int | None) -> str:
         ]
         if o.paid_at:
             parts.append(f"결제일={_d(o.paid_at)}")
-        if getattr(o, "depositor_name", None):
-            parts.append(f"입금자명={o.depositor_name}")
-        if getattr(o, "deposit_due_at", None) and _v(o.status) == "pending":
-            parts.append(f"입금기한={_d(o.deposit_due_at)}")
         if o.bundle_id:
             parts.append("묶음결제")
         if o.detention_inmate:

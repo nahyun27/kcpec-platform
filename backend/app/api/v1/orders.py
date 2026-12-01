@@ -8,13 +8,6 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.admin import require_admin
-from app.core.bank_deposit import (
-    apply_deposit,
-    check_deposit_request,
-    deposit_account,
-    deposit_due_at,
-    expire_overdue_deposits,
-)
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
@@ -199,9 +192,7 @@ def _cancel_stale_pending(db: Session, user_id: int) -> None:
                     Order.created_at < cutoff_bank,
                 ),
                 and_(
-                    Order.payment_method.not_in(
-                        [PaymentMethod.BANK_TRANSFER, PaymentMethod.DEPOSIT]
-                    ),
+                    Order.payment_method != PaymentMethod.BANK_TRANSFER,
                     Order.created_at < cutoff_other,
                 ),
             ),
@@ -209,8 +200,6 @@ def _cancel_stale_pending(db: Session, user_id: int) -> None:
     ).all()
     for o in stale:
         o.status = OrderStatus.CANCELLED
-    # 직접 무통장입금은 입금 기한이 지나야 취소(app/core/bank_deposit.py).
-    expire_overdue_deposits(db)
 
 
 # 간편결제는 강의 전용 상점에만 계약이 있다.
@@ -225,28 +214,10 @@ EASY_PAY_METHODS = {
 }
 
 
-def _pending_deposit_exists(db: Session, user_id: int, course_id: int) -> bool:
-    """같은 강의의 무통장입금 대기 주문이 있으면 또 만들지 않는다 — 계좌는 같아도
-    주문이 둘이면 손님이 두 번 입금하거나 관리자가 어느 주문인지 헷갈린다."""
-    return (
-        db.scalar(
-            select(Order.id).where(
-                Order.user_id == user_id,
-                Order.course_id == course_id,
-                Order.status == OrderStatus.PENDING,
-                Order.payment_method == PaymentMethod.DEPOSIT,
-                Order.detention_inmate.is_(False),
-            )
-        )
-        is not None
-    )
-
-
 @router.get("/payment-options")
 def payment_options() -> dict:
-    """결제 화면에서 간편결제·무통장입금 버튼을 보여줄지.
-    deposit 은 회사 계좌 정보(없으면 None — 무통장입금 버튼을 숨긴다)."""
-    return {"easy_pay": course_mid() is not None, "deposit": deposit_account()}
+    """강의 단건·묶음결제 화면에서 간편결제 버튼을 보여줄지."""
+    return {"easy_pay": course_mid() is not None}
 
 
 @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
@@ -256,7 +227,6 @@ def create_order(
     current_user: User = Depends(get_current_user),
 ) -> OrderResponse:
     _cancel_stale_pending(db, current_user.id)
-    depositor = check_deposit_request(payload.payment_method, payload.depositor_name)
 
     course = db.get(Course, payload.course_id)
     if course is None or not course.is_active:
@@ -313,11 +283,6 @@ def create_order(
                 status.HTTP_409_CONFLICT,
                 detail="이미 입금 대기 중인 주문이 있습니다. 관리자 확인을 기다리거나 문의해 주세요.",
             )
-    if depositor is not None and _pending_deposit_exists(db, current_user.id, course.id):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="이미 무통장입금 대기 중인 주문이 있습니다. 마이페이지 › 결제 내역에서 확인하거나 취소해 주세요.",
-        )
 
     # 온라인 강의는 강의 상점, 심리상담은 상담 상점(키 없으면 둘 다 기본 상점).
     # 간편결제는 강의·상담 상점 둘 다 계약돼 있다(2026-11-15 상담 상점 확인).
@@ -336,15 +301,11 @@ def create_order(
         status=OrderStatus.PENDING,
         toss_mid=toss_mid,
     )
-    if depositor is not None:
-        apply_deposit(order, depositor, deposit_due_at())
     db.add(order)
     db.commit()
     db.refresh(order)
     return OrderResponse.model_validate(order).model_copy(
-        update={
-            "toss_client_key": None if depositor is not None else client_key_for_mid(order.toss_mid)
-        }
+        update={"toss_client_key": client_key_for_mid(order.toss_mid)}
     )
 
 
@@ -488,7 +449,6 @@ def create_order_bundle(
     (create_order 의 amount 위변조 방지 원칙과 동일).
     """
     _cancel_stale_pending(db, current_user.id)
-    depositor = check_deposit_request(payload.payment_method, payload.depositor_name)
 
     course_ids = list(dict.fromkeys(payload.course_ids))  # 중복 제거, 순서 유지
     courses = {
@@ -540,11 +500,6 @@ def create_order_bundle(
                     status.HTTP_409_CONFLICT,
                     detail=f"'{c.title}' 은(는) 이미 입금 대기 중인 주문이 있습니다.",
                 )
-        if depositor is not None and _pending_deposit_exists(db, current_user.id, cid):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                detail=f"'{c.title}' 은(는) 이미 무통장입금 대기 중인 주문이 있습니다. 마이페이지 › 결제 내역에서 확인하거나 취소해 주세요.",
-            )
 
     # 반성문·탄원서(legal_letters.py) — 함께 선택했으면 같은 묶음결제에 담는다.
     # 할인 기준 금액에도 포함한다(구속수용자 교육 발송비와 달리 여기는
@@ -612,7 +567,6 @@ def create_order_bundle(
         or (payload.payment_method == PaymentMethod.CARD and COUNSELING_STORE_CARD_READY)
     )
     toss_mid = counseling_mid() if to_counseling_store and counseling_mid() else course_mid()
-    due = deposit_due_at()
     if payload.payment_method in EASY_PAY_METHODS and toss_mid is None:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
@@ -634,8 +588,6 @@ def create_order_bundle(
             lawyer_partner_id=lawyer_partner.id if lawyer_partner else None,
             toss_mid=toss_mid,
         )
-        if depositor is not None:
-            apply_deposit(order, depositor, due)
         db.add(order)
         db.flush()
         items.append(
@@ -651,7 +603,7 @@ def create_order_bundle(
         total=total,
         payment_method=payload.payment_method,
         items=items,
-        toss_client_key=None if depositor is not None else client_key_for_mid(toss_mid),
+        toss_client_key=client_key_for_mid(toss_mid),
     )
 
 
@@ -660,8 +612,6 @@ def list_my_orders(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[OrderResponse]:
-    if expire_overdue_deposits(db):
-        db.commit()
     orders = list(
         db.scalars(
             select(Order)
@@ -715,8 +665,6 @@ def list_my_orders(
             va_bank_code=o.va_bank_code,
             va_customer_name=o.va_customer_name,
             va_due_date=o.va_due_date,
-            depositor_name=o.depositor_name,
-            deposit_due_at=o.deposit_due_at,
             refund_eligible=eligible(o),
             refund_request_status=(latest_req[o.id].status.value if o.id in latest_req else None),
             refund_reject_reason=(latest_req[o.id].reject_reason if o.id in latest_req else None),
@@ -797,8 +745,6 @@ def cancel_order(
         va_bank_code=order.va_bank_code,
         va_customer_name=order.va_customer_name,
         va_due_date=order.va_due_date,
-        depositor_name=order.depositor_name,
-        deposit_due_at=order.deposit_due_at,
     )
 
 
@@ -1085,17 +1031,10 @@ def bank_confirm(
     )
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="주문을 찾을 수 없습니다.")
-    if order.payment_method not in (PaymentMethod.BANK_TRANSFER, PaymentMethod.DEPOSIT):
+    if order.payment_method != PaymentMethod.BANK_TRANSFER:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="무통장 주문이 아닙니다.")
     if order.status == OrderStatus.PAID:
         return order
-    # 직접 무통장입금은 기한이 지나 자동 취소된 뒤에 늦게 입금되는 경우가 있어
-    # 취소 상태에서도 확인할 수 있게 한다. 환불된 주문은 안 된다.
-    revivable = [OrderStatus.PENDING]
-    if order.payment_method == PaymentMethod.DEPOSIT:
-        revivable.append(OrderStatus.CANCELLED)
-    if order.status not in revivable:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="입금 확인할 수 없는 상태의 주문입니다.")
     _mark_paid(order, payment_key=None)
     order.bank_confirmed_at = _now()
     _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate)
@@ -1110,7 +1049,7 @@ def bank_confirm(
             .where(
                 Order.bundle_id == order.bundle_id,
                 Order.id != order.id,
-                Order.status.in_(revivable),
+                Order.status == OrderStatus.PENDING,
             )
             .with_for_update()
         ).all()

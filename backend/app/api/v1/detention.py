@@ -22,7 +22,6 @@ from app.api.v1.orders import (
     _enrollment_expired,
 )
 from app.core.admin import require_admin
-from app.core.bank_deposit import apply_deposit, check_deposit_request, deposit_due_at
 from app.core.cert_config import get_cert_template
 from app.core.cert_sequence import reserve_next_sequence
 from app.core.database import get_db
@@ -154,8 +153,6 @@ class DetentionApplyRequest(BaseModel):
     contact_phone: str = Field(min_length=1, max_length=30)
     applicant_relation: str = Field(min_length=1, max_length=30)
     agree_privacy: bool
-    # 직접 무통장입금(DEPOSIT)일 때만.
-    depositor_name: str | None = Field(default=None, max_length=100)
 
 
 @router.post("/apply", response_model=BundleCreateResponse, status_code=status.HTTP_201_CREATED)
@@ -175,8 +172,6 @@ def apply_detention(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="생년월일을 확인해 주세요.")
 
     _cancel_stale_pending(db, current_user.id)
-    depositor = check_deposit_request(payload.payment_method, payload.depositor_name)
-    due = deposit_due_at()
 
     course_ids = list(dict.fromkeys(payload.course_ids))
     courses = {
@@ -258,8 +253,6 @@ def apply_detention(
             detention_inmate=for_inmate,
             toss_mid=toss_mid,
         )
-        if depositor is not None:
-            apply_deposit(order, depositor, due)
         db.add(order)
         db.flush()
         items.append(BundleItem(order_id=order.id, course_id=c.id, course_title=c.title, amount=amount))
@@ -274,8 +267,6 @@ def apply_detention(
         detention_inmate=True,
         toss_mid=toss_mid,
     )
-    if depositor is not None:
-        apply_deposit(fee_order, depositor, due)
     db.add(fee_order)
     db.flush()
     items.append(
@@ -317,7 +308,7 @@ def apply_detention(
         total=total,
         payment_method=payload.payment_method,
         items=items,
-        toss_client_key=None if depositor is not None else client_key_for_mid(toss_mid),
+        toss_client_key=client_key_for_mid(toss_mid),
     )
 
 
