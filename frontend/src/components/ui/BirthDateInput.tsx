@@ -108,13 +108,17 @@ export function BirthDateInput({
           미성년(만 17세) 손님이 가입이 막힌 줄 안 일이 있었다(2026-12). */}
       <p
         className={`mt-1.5 text-xs font-semibold ${
-          result.error ? "text-red-600" : result.iso ? "text-blue-700" : "text-red-600"
+          // 수료증에 인쇄되는 화면(note 있음)은 맞게 입력해도 빨간 경고를 유지한다 —
+          // 연도를 잘못 넣은 채 발급되는 사고(2026-10)를 막는 문구라 눈에 띄어야 한다.
+          result.error || !result.iso || note ? "text-red-600" : "text-blue-700"
         }`}
       >
         {result.error
           ? result.error
           : result.iso
-            ? `${formatBirthKorean(result.iso)}이 맞으면 그대로 진행해 주세요.${note ? ` ${note}` : ""}`
+            ? note
+              ? `${formatBirthKorean(result.iso)}이 맞는지 다시 한 번 확인해 주세요. ${note}`
+              : `${formatBirthKorean(result.iso)}이 맞으면 그대로 진행해 주세요.`
             : `숫자 8자리로 입력해 주세요 (예: 19900115).${note ? ` ${note}` : ""}`}
       </p>
     </div>
