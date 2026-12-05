@@ -25,6 +25,7 @@ from app.models.enrollment import Enrollment
 from app.models.lawyer_partner import LawyerPartner, LawyerPartnerStatus, generate_portal_token, generate_referral_code
 from app.models.legal_letter import LegalLetterType
 from app.models.order import Order, OrderStatus, OrderType, PaymentMethod
+from app.models.quiz import QuizAttempt
 from app.models.user import User
 from app.schemas.admin import OkResponse
 from app.schemas.lawyer_partner import (
@@ -114,7 +115,11 @@ def _now() -> datetime:
 
 
 def _ensure_enrollment(
-    db: Session, user_id: int, course_id: int, detention_inmate: bool = False
+    db: Session,
+    user_id: int,
+    course_id: int,
+    detention_inmate: bool = False,
+    order_created_at: datetime | None = None,
 ) -> None:
     """결제 완료 시 자동으로 수강 등록(enrollment) 생성/갱신.
 
@@ -147,22 +152,30 @@ def _ensure_enrollment(
                 expires_at=new_expiry,
             )
         )
+    elif (
+        order_created_at is not None
+        and existing.enrolled_at is not None
+        and existing.enrolled_at < order_created_at
+        and (fee_course is None or fee_course.category != CourseCategory.COUNSELING)
+    ):
+        # 재구매(2026-12, "이미 들은 강의를 다시 듣고 싶다" 고객 요청으로 허용) — 이 주문보다
+        # 먼저 만들어진 수강 등록이면 예전 구매분이다. 진도·퀴즈를 처음부터 다시 시작하게
+        # 비운다. 그대로 두면 새 주문으로 다시 듣지 않고도 예전 이수일 그대로 수료증이
+        # 또 나온다. 예전 주문으로 발급된 수료증은 주문에 묶여 있어 그대로 남는다.
+        # 같은 주문으로 두 번 불려도(승인 + 웹훅) 첫 번째에 enrolled_at 이 지금으로
+        # 바뀌어 두 번째에는 여기 들어오지 않는다.
+        for p in list(existing.progresses):
+            db.delete(p)
+        for a in db.scalars(select(QuizAttempt).where(QuizAttempt.enrollment_id == existing.id)).all():
+            db.delete(a)
+        existing.is_completed = False
+        existing.completed_at = None
+        existing.enrolled_at = _now()
+        # 예전 이관분(기간 무제한, None)은 그대로 둔다.
+        if existing.expires_at is not None:
+            existing.expires_at = new_expiry
     elif existing.expires_at is not None and existing.expires_at < new_expiry:
         existing.expires_at = new_expiry
-
-
-def _enrollment_expired(db: Session, user_id: int, course_id: int) -> bool:
-    enrollment = db.scalar(
-        select(Enrollment).where(
-            Enrollment.user_id == user_id,
-            Enrollment.course_id == course_id,
-        )
-    )
-    return (
-        enrollment is not None
-        and enrollment.expires_at is not None
-        and _now() > enrollment.expires_at
-    )
 
 
 # 결제창을 열었다가 그냥 닫거나 이탈하면 서버는 알 방법이 없어 PENDING 주문이
@@ -240,25 +253,8 @@ def create_order(
             status.HTTP_400_BAD_REQUEST, detail="결제 금액이 강의 가격과 일치하지 않습니다."
         )
 
-    # 사전결제 — 동일 강의의 PAID 주문이 이미 있으면 중복 차단. 단, 그
-    # 수강권의 수강기간이 이미 만료됐다면 재결제로 다시 수강기간을 받을 수
-    # 있어야 한다 — 그렇지 않으면 정상적으로 만료된 유료 고객이 다시 결제할
-    # 방법이 관리자 문의밖에 없었다(2026-09, 버그 감사 중 발견).
-    duplicate_paid = db.scalar(
-        select(Order).where(
-            Order.user_id == current_user.id,
-            Order.course_id == course.id,
-            Order.status == OrderStatus.PAID,
-            Order.detention_inmate.is_(False),
-        )
-    )
-    if duplicate_paid is not None and not _enrollment_expired(
-        db, current_user.id, course.id
-    ):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="이미 결제 완료된 강의입니다.",
-        )
+    # (2026-12) 이미 결제한 강의도 다시 살 수 있다 — 다시 듣고 싶다는 손님 요청.
+    # 재구매하면 진도·퀴즈가 처음부터 다시 시작된다(_ensure_enrollment).
 
     # 무통장입금(토스 가상계좌) PENDING 주문 중 "실제로 계좌가 발급된" 것만
     # 중복으로 본다 — 계좌가 이미 발급된 상태에서 또 결제를 시도하면 손님이
@@ -470,20 +466,7 @@ def create_order_bundle(
 
     for cid in course_ids:
         c = courses[cid]
-        duplicate_paid = db.scalar(
-            select(Order).where(
-                Order.user_id == current_user.id,
-                Order.course_id == cid,
-                Order.status == OrderStatus.PAID,
-                Order.detention_inmate.is_(False),
-            )
-        )
-        if duplicate_paid is not None and not _enrollment_expired(
-            db, current_user.id, cid
-        ):
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, detail=f"'{c.title}' 은(는) 이미 결제 완료된 강의입니다."
-            )
+        # (2026-12) 이미 결제한 강의도 재구매 허용 — create_order 와 같은 이유.
         if payload.payment_method == PaymentMethod.BANK_TRANSFER:
             # 단건결제와 동일한 이유로 실제 계좌가 발급된 주문만 중복으로 본다.
             duplicate_pending_bank = db.scalar(
@@ -831,7 +814,7 @@ def toss_confirm(
         # 값이라 신뢰 경계로 쓰면 안 됨). 위젯 호출 자체가 없으므로 amount 변조
         # 방어도 의미 없어 검증을 스킵한다.
         _mark_paid(order, payment_key=payload.payment_key or "SIMULATED")
-        _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate)
+        _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate, order.created_at)
         db.commit()
         db.refresh(order)
         _notify_new_order(db, order)
@@ -878,7 +861,7 @@ def toss_confirm(
     just_paid = False
     if toss_status == "DONE":
         _mark_paid(order, payment_key=payload.payment_key)
-        _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate)
+        _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate, order.created_at)
         just_paid = True
     elif toss_status == "WAITING_FOR_DEPOSIT":
         # 가상계좌 발급 완료, 입금 대기 — PAID 처리/수강등록은 입금 완료
@@ -952,7 +935,7 @@ def bundle_toss_confirm(
         # 모드 트리거.
         for o in orders:
             _mark_paid(o, payment_key=payload.payment_key or "SIMULATED")
-            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate)
+            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate, o.created_at)
         db.commit()
         for o in orders:
             db.refresh(o)
@@ -995,7 +978,7 @@ def bundle_toss_confirm(
     if toss_status == "DONE":
         for o in orders:
             _mark_paid(o, payment_key=payload.payment_key)
-            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate)
+            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate, o.created_at)
         just_paid = True
     elif toss_status == "WAITING_FOR_DEPOSIT":
         # 묶음결제 전체가 가상계좌 하나를 공유 — 모든 주문에 같은 계좌 정보를 저장.
@@ -1037,7 +1020,7 @@ def bank_confirm(
         return order
     _mark_paid(order, payment_key=None)
     order.bank_confirmed_at = _now()
-    _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate)
+    _ensure_enrollment(db, order.user_id, order.course_id, order.detention_inmate, order.created_at)
 
     # 묶음결제의 일부면 같은 입금 1건에 대응하는 나머지 강의 주문들도 함께
     # 확정한다 — 하나씩 따로 확정하게 두면 관리자가 첫 강의만 승인하고 끝내
@@ -1056,7 +1039,7 @@ def bank_confirm(
         for sib in siblings:
             _mark_paid(sib, payment_key=None)
             sib.bank_confirmed_at = _now()
-            _ensure_enrollment(db, sib.user_id, sib.course_id, sib.detention_inmate)
+            _ensure_enrollment(db, sib.user_id, sib.course_id, sib.detention_inmate, sib.created_at)
 
     db.commit()
     db.refresh(order)
@@ -1147,7 +1130,7 @@ def toss_webhook(
             if o.status != OrderStatus.PENDING:
                 continue
             _mark_paid(o, payment_key=o.toss_payment_key)
-            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate)
+            _ensure_enrollment(db, o.user_id, o.course_id, o.detention_inmate, o.created_at)
             newly_paid.append(o)
         db.commit()
         for o in newly_paid:

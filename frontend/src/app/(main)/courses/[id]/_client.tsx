@@ -183,6 +183,14 @@ export default function CourseDetailPage({ id }: { id: string }) {
     setTimeout(() => setSidebarFlash(false), 1500);
   }
 
+  async function handleRepurchase() {
+    const ok = await dialog.confirm(
+      `이미 수강한 강의예요. 다시 결제하면 진도와 퀴즈가 처음부터 시작되고, 수강 기간도 새로 생겨요.\n이미 받은 수료증은 그대로 남아요.`,
+      { title: "다시 구매할까요?", confirmText: "다시 구매하기", cancelText: "취소" },
+    );
+    if (ok) router.push(`/checkout?course_id=${courseId}`);
+  }
+
   async function handleStart() {
     // 이미 결제한 사용자는 바로 수강 페이지로 — 추천 유도 없이 즉시 이동.
     if (isEnrolled) {
@@ -515,6 +523,16 @@ export default function CourseDetailPage({ id }: { id: string }) {
                   </span>
                 </button>
                 {!isEnrolled ? <PaymentTrustNote className="mt-3 justify-center" /> : null}
+                {/* (2026-12) 이미 들은 강의를 다시 듣고 싶다는 손님 요청으로 재구매를 연다. */}
+                {isEnrolled ? (
+                  <button
+                    type="button"
+                    onClick={handleRepurchase}
+                    className="mt-3 w-full text-center text-[13px] font-semibold text-slate-500 underline underline-offset-2 hover:text-slate-800"
+                  >
+                    처음부터 다시 듣기 (재구매)
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

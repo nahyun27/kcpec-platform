@@ -19,7 +19,6 @@ from app.api.v1.orders import (
     DETENTION_FEE_COURSE_TITLE,
     DETENTION_FEE_DEFAULT,
     _cancel_stale_pending,
-    _enrollment_expired,
 )
 from app.core.admin import require_admin
 from app.core.cert_config import get_cert_template
@@ -206,20 +205,7 @@ def apply_detention(
                 status.HTTP_400_BAD_REQUEST,
                 detail=f"'{c.title}' 은(는) 함께 신청할 수 없는 과정입니다.",
             )
-        if c.category != CourseCategory.COUNSELING:
-            paid_own = db.scalar(
-                select(Order).where(
-                    Order.user_id == current_user.id,
-                    Order.course_id == cid,
-                    Order.status == OrderStatus.PAID,
-                    Order.detention_inmate.is_(False),
-                )
-            )
-            if paid_own is not None and not _enrollment_expired(db, current_user.id, cid):
-                raise HTTPException(
-                    status.HTTP_409_CONFLICT,
-                    detail=f"'{c.title}' 은(는) 이미 수강 중인 과정입니다. 본인 수강 선택에서 빼 주세요.",
-                )
+        # (2026-12) 이미 수강한 과정도 다시 살 수 있다(orders.create_order 와 같은 이유).
 
     fee_course = get_or_create_fee_course(db)
     fee = fee_course.price or 0

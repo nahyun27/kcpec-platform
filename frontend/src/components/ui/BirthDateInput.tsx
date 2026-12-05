@@ -104,11 +104,17 @@ export function BirthDateInput({
         aria-invalid={invalid}
         className={`${className ?? ""} ${invalid ? "!border-red-500 !ring-red-500/20" : ""}`}
       />
-      <p className="mt-1.5 text-xs font-semibold text-red-600">
+      {/* 빨간 글씨는 진짜 오류일 때만. 올바르게 입력했는데도 빨간 "다시 확인" 문구가 떠서
+          미성년(만 17세) 손님이 가입이 막힌 줄 안 일이 있었다(2026-12). */}
+      <p
+        className={`mt-1.5 text-xs font-semibold ${
+          result.error ? "text-red-600" : result.iso ? "text-blue-700" : "text-red-600"
+        }`}
+      >
         {result.error
           ? result.error
           : result.iso
-            ? `${formatBirthKorean(result.iso)}이 맞는지 다시 한 번 확인해 주세요.`
+            ? `${formatBirthKorean(result.iso)}이 맞으면 그대로 진행해 주세요.${note ? ` ${note}` : ""}`
             : `숫자 8자리로 입력해 주세요 (예: 19900115).${note ? ` ${note}` : ""}`}
       </p>
     </div>

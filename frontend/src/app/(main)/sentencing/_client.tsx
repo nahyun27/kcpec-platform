@@ -373,6 +373,9 @@ export default function SentencingPage() {
         }
         setOwnedCourseIds(owned);
         setExpiredCourseIds(expired);
+        // 준법의식 강화는 기본으로 체크돼 있다. 이미 들은 손님은 모르고 또 결제하지
+        // 않게 체크를 풀어 둔다 — 다시 듣고 싶으면 직접 고르면 된다(2026-12).
+        if (owned.has("law") || expired.has("law")) setLawSelected(false);
       })
       .catch(() => {
         /* 조회 실패해도 선택 자체는 계속 가능해야 하므로 조용히 무시 —
@@ -443,8 +446,8 @@ export default function SentencingPage() {
     });
   }
 
+  // (2026-12) 이미 수강한 강의도 다시 고를 수 있다 — 표시만 하고 막지 않는다.
   function toggleMain(id: CourseId) {
-    if (ownedCourseIds.has(id)) return;
     setSelectedMain((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -458,13 +461,11 @@ export default function SentencingPage() {
   }
 
   function toggleLaw() {
-    if (ownedCourseIds.has("law")) return;
     if (lawSelected) pruneDisabled("law");
     setLawSelected(!lawSelected);
   }
 
   function toggleAddon(id: CourseId) {
-    if (ownedCourseIds.has(id)) return;
     setSelectedAddon((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -532,19 +533,15 @@ export default function SentencingPage() {
   // 지금 선택 상태 기준으로 실제 포함되는 강의 id 집합.
   const currentCourseIds = useMemo(() => {
     const s = new Set<CourseId>();
-    if (lawSelected && !ownedCourseIds.has("law")) s.add("law");
-    selectedMain.forEach((k) => {
-      if (!ownedCourseIds.has(k)) s.add(k);
-    });
-    selectedAddon.forEach((k) => {
-      if (!ownedCourseIds.has(k)) s.add(k);
-    });
+    if (lawSelected) s.add("law");
+    selectedMain.forEach((k) => s.add(k));
+    selectedAddon.forEach((k) => s.add(k));
     if (counselingAnswer === "Y") {
       if (counselingTypes.has("basic")) s.add("counseling");
       if (counselingTypes.has("phone")) s.add("counseling_phone");
     }
     return s;
-  }, [lawSelected, selectedMain, selectedAddon, counselingAnswer, counselingTypes, ownedCourseIds]);
+  }, [lawSelected, selectedMain, selectedAddon, counselingAnswer, counselingTypes]);
 
   // 추천 결과 계산 — 심리상담도 이제 강의와 함께 한 번의 묶음결제로 처리되므로
   // (백엔드 /orders/bundle 이 심리상담 상품도 sibling Order 로 받아준다) 전부
@@ -657,7 +654,7 @@ export default function SentencingPage() {
 
   const canGoNext =
     step === 1
-      ? selectedMain.size > 0 || etcSelected || (lawSelected && !ownedCourseIds.has("law"))
+      ? selectedMain.size > 0 || etcSelected || lawSelected
       : // "예"를 선택하고도 상담 방식을 하나도 안 고르면 아무 상품도 담기지
         // 않은 채 다음 단계로 넘어가 버렸다 — 최소 1개는 선택해야 진행 가능.
         !(step === 3 && counselingAnswer === "Y" && counselingTypes.size === 0);
@@ -1074,18 +1071,15 @@ function Step1({
           const course = catalog[card.id];
           const isLaw = card.id === "law";
           const active = isLaw ? lawSelected : selectedMain.has(card.id);
-          const owned = ownedCourseIds.has(card.id);
-          const previouslyPurchased = expiredCourseIds.has(card.id);
+          // 수강 중이든 기간이 끝났든 "이미 수강한 강의"로 표시만 하고 다시 고를 수 있게 둔다.
+          const taken = ownedCourseIds.has(card.id) || expiredCourseIds.has(card.id);
           return (
             <button
               key={card.id}
               type="button"
-              disabled={owned}
               onClick={() => (isLaw ? onToggleLaw() : onToggleMain(card.id))}
               className={`relative flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all ${
-                owned
-                  ? "cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-60"
-                  : active
+                active
                     ? "border-[#1C3461] bg-[#1C3461]/5 shadow-sm"
                     : "border-zinc-200 bg-white hover:border-slate-300 hover:bg-slate-50"
               }`}
@@ -1108,13 +1102,9 @@ function Step1({
                   >
                     {course.name}
                   </p>
-                  {owned ? (
+                  {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
-                      이미 구매함
-                    </span>
-                  ) : previouslyPurchased ? (
-                    <span className="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">
-                      재구매 · 수강기간 만료
+                      이미 수강한 강의
                     </span>
                   ) : isLaw ? (
                     <span className="inline-flex items-center rounded-full bg-[var(--color-accent)] px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -1125,6 +1115,11 @@ function Step1({
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-500">
                   {card.description}
                 </p>
+                {taken && active ? (
+                  <p className="mt-1 text-[12px] font-medium text-slate-500">
+                    다시 신청하면 진도와 퀴즈가 처음부터 시작돼요.
+                  </p>
+                ) : null}
                 {isLaw && lawApplicants > 0 ? <ApplicantBadge count={lawApplicants} /> : null}
               </div>
             </button>
@@ -1223,18 +1218,15 @@ function Step2({
           const course = catalog[card.id];
           const active = selectedAddon.has(card.id);
           const recommended = recommendedIds.has(card.id);
-          const owned = ownedCourseIds.has(card.id);
-          const previouslyPurchased = expiredCourseIds.has(card.id);
+          // 수강 중이든 기간이 끝났든 "이미 수강한 강의"로 표시만 하고 다시 고를 수 있게 둔다.
+          const taken = ownedCourseIds.has(card.id) || expiredCourseIds.has(card.id);
           return (
             <button
               key={card.id}
               type="button"
-              disabled={owned}
               onClick={() => onToggleAddon(card.id)}
               className={`relative flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all ${
-                owned
-                  ? "cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-60"
-                  : active
+                active
                     ? "border-[#1C3461] bg-[#1C3461]/5 shadow-sm"
                     : recommended
                       ? "border-amber-300 bg-amber-50/50 hover:border-amber-400"
@@ -1259,13 +1251,9 @@ function Step2({
                   >
                     {course.name}
                   </p>
-                  {owned ? (
+                  {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
-                      이미 구매함
-                    </span>
-                  ) : previouslyPurchased ? (
-                    <span className="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">
-                      재구매 · 수강기간 만료
+                      이미 수강한 강의
                     </span>
                   ) : recommended ? (
                     <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-white">
@@ -1276,7 +1264,12 @@ function Step2({
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-500">
                   {card.description}
                 </p>
-                {coRateByAddon[card.id] && !owned ? (
+                {taken && active ? (
+                  <p className="mt-1 text-[12px] font-medium text-slate-500">
+                    다시 신청하면 진도와 퀴즈가 처음부터 시작돼요.
+                  </p>
+                ) : null}
+                {coRateByAddon[card.id] && !taken ? (
                   <p className="mt-1.5 flex items-start gap-1 text-[12px] font-semibold leading-snug text-amber-700">
                     <Users className="mt-px h-3.5 w-3.5 shrink-0" />
                     <span>
