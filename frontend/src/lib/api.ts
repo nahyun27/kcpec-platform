@@ -249,6 +249,11 @@ export async function forgotPassword(email: string): Promise<{ detail: string }>
   return data;
 }
 
+export async function findUsername(email: string): Promise<{ detail: string }> {
+  const { data } = await api.post<{ detail: string }>("/auth/find-username", { email });
+  return data;
+}
+
 export async function resetPassword(
   token: string,
   newPassword: string,

@@ -40,7 +40,8 @@ export default function ForgotPasswordPage() {
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-500">
           <strong className="text-slate-700">{email}</strong> 주소로 가입된 계정이 있다면
-          비밀번호 재설정 링크를 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.
+          비밀번호 재설정 링크를 보내드렸습니다. 카카오·네이버·Google로 가입하셨다면 로그인
+          방법을 안내해 드렸어요. 메일함(스팸함 포함)을 확인해 주세요.
         </p>
         <Link
           href="/login"
@@ -103,7 +104,10 @@ export default function ForgotPasswordPage() {
         </button>
       </form>
 
-      <p className="mt-8 text-center text-sm font-medium text-slate-500 lg:text-left">
+      <p className="mt-8 flex justify-center gap-4 text-sm font-medium text-slate-500 lg:justify-start">
+        <Link href="/find-id" className="font-bold text-[var(--color-accent)] hover:underline">
+          아이디 찾기
+        </Link>
         <Link href="/login" className="font-bold text-[var(--color-accent)] hover:underline">
           로그인으로 돌아가기
         </Link>

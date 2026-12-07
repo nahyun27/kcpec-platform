@@ -84,9 +84,14 @@ export default function LoginPage() {
 
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="space-y-1.5">
-          <label htmlFor="username" className="block text-sm font-bold text-slate-700">
-            아이디
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor="username" className="block text-sm font-bold text-slate-700">
+              아이디
+            </label>
+            <Link href="/find-id" className="text-xs font-semibold text-[var(--color-primary)] hover:underline">
+              아이디 찾기
+            </Link>
+          </div>
           <input
             id="username"
             type="text"

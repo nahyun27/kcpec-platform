@@ -153,6 +153,92 @@ def send_password_reset_email(*, to_email: str, reset_url: str) -> bool:
     return True
 
 
+_PROVIDER_LABELS = {"kakao": "카카오", "naver": "네이버", "google": "Google"}
+
+
+def send_account_info_email(
+    *,
+    to_email: str,
+    accounts: list[dict[str, str | None]],
+    login_url: str,
+) -> bool:
+    """아이디 찾기 / 비밀번호 찾기 공용 안내 메일.
+
+    accounts: [{"username", "provider"(None=아이디 가입), "reset_url"(선택)}]
+    같은 이메일로 계정이 여러 개일 수 있어(예: 아이디 가입 후 카카오로 또 가입)
+    전부 알려준다 — 강의는 계정마다 따로라 손님이 어느 계정인지 알아야 한다.
+    """
+    lines: list[str] = []
+    for a in accounts:
+        provider = a.get("provider")
+        if provider:
+            label = _PROVIDER_LABELS.get(provider, provider)
+            lines.append(
+                f"■ {label}로 가입한 계정\n"
+                f"  로그인 화면에서 「{label}로 시작하기」를 눌러 로그인해 주세요.\n"
+                f"  (비밀번호 없이 {label} 계정으로 로그인합니다)"
+            )
+        else:
+            block = (
+                f"■ 아이디로 가입한 계정\n"
+                f"  아이디: {a['username']}\n"
+                f"  로그인 화면에서 위 아이디와 비밀번호를 입력해 주세요."
+            )
+            if a.get("reset_url"):
+                block += (
+                    "\n  비밀번호 재설정 (1시간 동안만 유효합니다):\n"
+                    f"  {a['reset_url']}"
+                )
+            else:
+                block += "\n  비밀번호가 기억나지 않으면 로그인 화면의 「비밀번호 찾기」를 이용해 주세요."
+            lines.append(block)
+
+    multi = (
+        "\n이 이메일로 가입된 계정이 여러 개 있습니다. 결제하신 강의는 결제할 때 쓰신 계정에만 있으니,\n"
+        "강의가 보이지 않으면 다른 계정으로 로그인해 보세요.\n"
+        if len(accounts) > 1
+        else ""
+    )
+    subject = "[KCPEC] 아이디 및 로그인 방법 안내"
+    body = (
+        "안녕하세요, 한국범죄예방교육센터입니다.\n\n"
+        "요청하신 계정 정보를 알려드립니다.\n\n"
+        + "\n\n".join(lines)
+        + "\n"
+        + multi
+        + f"\n로그인: {login_url}\n\n"
+        "본인이 요청하지 않으셨다면 이 메일은 무시하셔도 됩니다.\n\n"
+        "— 한국범죄예방교육센터 —\n"
+    )
+
+    if not (settings.SMTP_HOST and to_email):
+        logger.info("[EMAIL DEV MODE] 계정 안내 — 콘솔 출력")
+        print("=" * 60)
+        print(f"To: {to_email or '(미설정)'}")
+        print(f"Subject: {subject}")
+        print("-" * 60)
+        print(body)
+        print("=" * 60)
+        return True
+
+    msg = EmailMessage()
+    msg["From"] = settings.SMTP_FROM or settings.SMTP_USER or "no-reply@kcpec.kr"
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(body)
+
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
+            smtp.starttls()
+            if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            smtp.send_message(msg)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("SMTP 발송 실패: %s", exc)
+        return False
+    return True
+
+
 def send_draft_to_staff(
     *,
     survey_id: int,

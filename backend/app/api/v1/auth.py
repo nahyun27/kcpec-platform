@@ -15,14 +15,14 @@ from fastapi import (
 )
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jose import JWTError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.cookies import clear_auth_cookies, get_refresh_token, set_auth_cookies
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.core.email import send_password_reset_email
+from app.core.email import send_account_info_email
 from app.core.marketing import verify_unsubscribe
 from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.core.security import (
@@ -84,8 +84,13 @@ def signup(
 ) -> User:
     enforce_rate_limit(f"signup:ip:{client_ip(request)}", max_attempts=5, window_seconds=3600)
 
+    # 대소문자만 다른 아이디·이메일도 같은 것으로 본다 — 「Josaek」 과
+    # 「josaek」 이 따로 생기면 손님이 어느 쪽인지 헷갈려 로그인을 못 한다.
     exists = db.scalar(
-        select(User).where((User.username == payload.username) | (User.email == payload.email))
+        select(User).where(
+            (func.lower(User.username) == payload.username.lower())
+            | (func.lower(User.email) == payload.email.lower())
+        )
     )
     if exists:
         raise HTTPException(
@@ -118,9 +123,9 @@ def login(
     db: Session = Depends(get_db),
 ) -> User:
     enforce_rate_limit(f"login:ip:{client_ip(request)}", max_attempts=10, window_seconds=300)
-    enforce_rate_limit(f"login:user:{payload.username}", max_attempts=5, window_seconds=300)
+    enforce_rate_limit(f"login:user:{payload.username.lower()}", max_attempts=5, window_seconds=300)
 
-    user = db.scalar(select(User).where(User.username == payload.username))
+    user = _find_login_user(db, payload.username)
     if user is None or user.password_hash is None or not verify_password(
         payload.password, user.password_hash
     ):
@@ -176,6 +181,62 @@ def logout(response: Response) -> dict[str, str]:
     return {"detail": "로그아웃 되었습니다."}
 
 
+def _find_login_user(db: Session, username: str) -> User | None:
+    """아이디 로그인 대상 찾기. 대소문자를 구분하지 않는다(손님이 가입 때
+    「Josaek」 으로 만들고 「josaek」 으로 치는 경우가 실제로 있었다 2026-12).
+    정확히 같은 아이디(비밀번호 있는 계정)가 있으면 그걸, 없으면 대소문자만
+    다른 비밀번호 계정을 고른다. 같은 철자의 소셜 계정(비밀번호 없음)이
+    따로 있어도 아이디 로그인은 비밀번호 계정으로 간다."""
+    exact = db.scalar(select(User).where(User.username == username))
+    if exact is not None and exact.password_hash is not None:
+        return exact
+    candidates = db.scalars(
+        select(User)
+        .where(func.lower(User.username) == username.lower(), User.password_hash.is_not(None))
+        .order_by(User.id)
+    ).all()
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _active_users_by_email(db: Session, email: str) -> list[User]:
+    return list(
+        db.scalars(
+            select(User)
+            .where(func.lower(User.email) == email.strip().lower(), User.is_active.is_(True))
+            .order_by(User.id)
+        ).all()
+    )
+
+
+def _send_account_info(
+    db: Session,
+    background_tasks: BackgroundTasks,
+    users: list[User],
+    *,
+    with_reset_link: bool,
+) -> None:
+    accounts: list[dict[str, str | None]] = []
+    for user in users:
+        reset_url = None
+        if with_reset_link and user.social_provider is None:
+            token = secrets.token_urlsafe(32)
+            user.password_reset_token = hash_lookup_token(token)
+            user.password_reset_expires_at = datetime.now(timezone.utc) + timedelta(
+                minutes=PASSWORD_RESET_EXPIRE_MINUTES
+            )
+            reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={token}"
+        accounts.append(
+            {"username": user.username, "provider": user.social_provider, "reset_url": reset_url}
+        )
+    db.commit()
+    background_tasks.add_task(
+        send_account_info_email,
+        to_email=users[0].email,
+        accounts=accounts,
+        login_url=f"{settings.FRONTEND_BASE_URL}/login",
+    )
+
+
 @router.post("/forgot-password", status_code=status.HTTP_200_OK)
 def forgot_password(
     payload: ForgotPasswordRequest,
@@ -185,25 +246,39 @@ def forgot_password(
 ) -> dict[str, str]:
     """이메일이 실제로 가입돼 있는지 여부와 무관하게 항상 같은 응답을 준다
     (계정 존재 여부를 외부에 노출하지 않기 위한 표준적인 방어 — user
-    enumeration 방지). 소셜 로그인 계정은 비밀번호가 없으므로 대상에서 제외."""
+    enumeration 방지). 소셜 가입 계정은 비밀번호가 없어서, 재설정 링크 대신
+    「카카오로 시작하기를 눌러 주세요」 같은 안내를 같은 메일에 담는다
+    (예전엔 소셜 계정이면 아무 메일도 안 보내 손님이 메일이 안 온다고 했다)."""
+    email_key = payload.email.lower()
     enforce_rate_limit(f"forgot-pw:ip:{client_ip(request)}", max_attempts=5, window_seconds=3600)
-    enforce_rate_limit(f"forgot-pw:email:{payload.email}", max_attempts=3, window_seconds=3600)
+    enforce_rate_limit(f"forgot-pw:email:{email_key}", max_attempts=3, window_seconds=3600)
 
-    user = db.scalar(select(User).where(User.email == payload.email))
-    if user is not None and user.is_active and user.social_provider is None:
-        token = secrets.token_urlsafe(32)
-        user.password_reset_token = hash_lookup_token(token)
-        user.password_reset_expires_at = datetime.now(timezone.utc) + timedelta(
-            minutes=PASSWORD_RESET_EXPIRE_MINUTES
-        )
-        db.commit()
-        reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={token}"
-        background_tasks.add_task(
-            send_password_reset_email, to_email=user.email, reset_url=reset_url
-        )
+    users = _active_users_by_email(db, payload.email)
+    if users:
+        _send_account_info(db, background_tasks, users, with_reset_link=True)
     return {
         "detail": "입력하신 이메일로 비밀번호 재설정 링크를 보내드렸습니다. (가입된 이메일인 경우에만 발송됩니다)"
     }
+
+
+@router.post("/find-username", status_code=status.HTTP_200_OK)
+def find_username(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """아이디 찾기 — 가입 이메일로 아이디와 가입 방법(아이디/카카오/네이버/
+    Google)을 메일로 보낸다. 화면에는 가입 여부를 보여주지 않는다(비밀번호
+    찾기와 같은 이유)."""
+    email_key = payload.email.lower()
+    enforce_rate_limit(f"find-id:ip:{client_ip(request)}", max_attempts=5, window_seconds=3600)
+    enforce_rate_limit(f"find-id:email:{email_key}", max_attempts=3, window_seconds=3600)
+
+    users = _active_users_by_email(db, payload.email)
+    if users:
+        _send_account_info(db, background_tasks, users, with_reset_link=False)
+    return {"detail": "입력하신 이메일로 아이디 안내 메일을 보내드렸습니다. (가입된 이메일인 경우에만 발송됩니다)"}
 
 
 @router.post("/reset-password", status_code=status.HTTP_200_OK)
@@ -249,7 +324,9 @@ def patch_me(
     # (2026-10, 인증 메일이 스팸함에 들어가 혼란만 주던 이메일 인증 제거).
     if payload.email and payload.email != current_user.email:
         dup = db.scalar(
-            select(User).where(User.email == payload.email, User.id != current_user.id)
+            select(User).where(
+                func.lower(User.email) == payload.email.lower(), User.id != current_user.id
+            )
         )
         if dup is not None:
             raise HTTPException(
@@ -408,7 +485,7 @@ def _unique_username_from(db: Session, email: str) -> str:
     base = email.split("@", 1)[0][:20] or "user"
     candidate = base
     n = 1
-    while db.scalar(select(User).where(User.username == candidate)):
+    while db.scalar(select(User).where(func.lower(User.username) == candidate.lower())):
         n += 1
         candidate = f"{base}{n}"
     return candidate
@@ -440,7 +517,9 @@ def _find_or_create_social_user(
     # 연결 기능이 없었고 — 기존 계정이 비밀번호 없는 소셜 전용 계정이면
     # "기존 방식으로 로그인" 자체가 불가능해 사용자가 영영 못 들어가는
     # 상황이었다. 2026-09 발견.)
-    existing = db.scalar(select(User).where(User.email == email))
+    existing = db.scalar(
+        select(User).where(func.lower(User.email) == email.lower()).order_by(User.id)
+    )
     if existing is not None:
         if not existing.is_active:
             raise HTTPException(
