@@ -90,6 +90,8 @@ type Question = {
   legacyKey: string;
   label: string;
   description: string;
+  /** 설명 아래 따로 한 줄로 보여주는 작성 예시(선택) */
+  example?: string;
   placeholder: string;
   required: boolean;
 };
@@ -129,10 +131,14 @@ const QUESTIONS: Question[] = [
     key: "q5",
     legacyKey: "재범방지노력",
     label: "추후 재범하지 않기 위해 스스로 노력해야 하는 점",
+    // 결제한 교육을 설문에 안 적어 의견서에서 빠지던 사례(#139·#140)가 있어
+    // 교육명·진행 상태를 같이 적도록 안내(2026-12 고객사 요청).
     description:
-      "구체적인 행동 계획이나 환경 변화 등 본인이 실천할 수 있는 다짐을 적어 주세요.",
+      "재범 방지를 위해 이미 실천했거나 현재 실천 중인 노력과 앞으로의 구체적인 계획을 작성해 주세요. 본 센터(한국범죄예방교육센터) 또는 타 기관에서 신청한 교육, 현재 수강 중인 교육, 이미 이수한 교육이 있다면 교육명과 현재 진행 상태를 함께 기재해 주세요.",
+    example:
+      "재범 방지 및 준법의식 강화 교육, 전문기관 상담 및 치료, 생활 습관 개선, 피해 회복 노력, 봉사활동\u00a0등",
     placeholder:
-      "예) 회식 자리는 1차에서 정리, 음주 시 무조건 대중교통 이용, 매주 ...",
+      "예) 한국범죄예방교육센터 음주운전 예방 교육 이수 완료, 준법의식 강화 교육 수강 중. 앞으로 회식 자리는 1차에서 정리하고 음주 시 무조건 대중교통을 이용하겠습니다.",
     required: true,
   },
   {
@@ -511,7 +517,7 @@ function SectionShell({
         </h2>
       </div>
       {description ? (
-        <p className="mt-2 text-sm leading-relaxed text-zinc-500">{description}</p>
+        <p className="mt-2 break-keep text-sm leading-relaxed text-zinc-500">{description}</p>
       ) : null}
       <div className="mt-4">{children}</div>
     </section>
@@ -756,7 +762,11 @@ function FreeAnswerSection({
       }
       description={question.description}
     >
-      {question.required ? null : null}
+      {question.example ? (
+        <p className="-mt-2 mb-3 break-keep text-sm leading-relaxed text-zinc-500">
+          <span className="font-semibold text-zinc-700">작성 예시:</span> {question.example}
+        </p>
+      ) : null}
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
