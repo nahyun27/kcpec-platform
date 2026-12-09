@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
+import type { Metadata } from "next";
+
+// 로그인·회원가입·아이디/비밀번호 찾기는 검색 결과에 나올 이유가 없다
+// (구글에 로그인 페이지가 「재범방지교육·양형자료」 결과로 떠 있었다 2026-12).
+// robots.txt 로 막으면 구글이 noindex 를 못 읽으니 여기서 noindex 만 건다.
+export const metadata: Metadata = {
+  robots: { index: false, follow: true },
+};
 
 export default function AuthLayout({
   children,

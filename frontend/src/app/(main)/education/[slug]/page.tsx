@@ -35,11 +35,17 @@ export async function generateMetadata({
   const landing = getCaseLanding(slug);
   if (!landing) return { title: "교육 안내 | KCPEC" };
   const title = `${landing.heading} 수료증 발급·양형자료 | KCPEC`;
+  // 검색 결과 설명은 「양형자료」로 찾는 사람이 누르도록 가이드를 소개하는 문구로.
+  const guide = CASE_GUIDES[landing.slug];
+  const name = guide?.caseName ?? landing.name;
+  const description = guide
+    ? `${name} 양형자료, 무엇을 언제 준비해야 할까? 필요한 서류와 발급처, 준비 시기, 피해야 할 실수, 자주 묻는 질문까지 정리했습니다. 법원·검찰 제출용 재범방지교육 수료증도 온라인으로 발급받으세요.`
+    : landing.intro;
   return {
     title,
-    description: landing.intro,
+    description,
     alternates: { canonical: `/education/${landing.slug}` },
-    openGraph: { title, description: landing.intro },
+    openGraph: { title, description },
   };
 }
 
