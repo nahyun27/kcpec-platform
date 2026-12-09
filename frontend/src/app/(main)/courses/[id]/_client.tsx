@@ -52,13 +52,24 @@ function formatReviewDate(iso: string): string {
   return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}`;
 }
 
-export default function CourseDetailPage({ id }: { id: string }) {
+export default function CourseDetailPage({
+  id,
+  initialCourse = null,
+}: {
+  id: string;
+  /** 서버에서 미리 불러온 강의 정보 — 있으면 첫 화면부터 목차·소개가 HTML 로
+   * 나간다(자바스크립트를 실행하지 않는 AI 수집기도 읽을 수 있게, 2026-12).
+   * 비공개 강의처럼 서버(비로그인)로 못 불러온 경우는 null 이고 예전처럼 브라우저가 불러온다. */
+  initialCourse?: CourseDetail | null;
+}) {
   const courseId = Number(id);
   const router = useRouter();
   const dialog = useDialog();
 
-  const [course, setCourse] = useState<CourseDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [course, setCourse] = useState<CourseDetail | null>(initialCourse);
+  const [loading, setLoading] = useState(initialCourse == null);
+  // 서버가 첫 화면용 정보를 줬는지 — 다시 불러오기가 실패해도 그 화면을 유지한다.
+  const hadInitialRef = useRef(initialCourse != null);
   const [error, setError] = useState<string | null>(null);
   // null = 미확정 (로딩 또는 비로그인 판정 전)
   const [isEnrolled, setIsEnrolled] = useState<boolean | null>(null);
@@ -81,7 +92,8 @@ export default function CourseDetailPage({ id }: { id: string }) {
         if (!cancelled) setCourse(data);
       })
       .catch(() => {
-        if (!cancelled) setError("강의 정보를 불러오지 못했습니다.");
+        // 서버가 이미 넘겨준 정보가 있으면 그대로 보여준다(다시 불러오기 실패는 무시).
+        if (!cancelled && !hadInitialRef.current) setError("강의 정보를 불러오지 못했습니다.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

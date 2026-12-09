@@ -43,6 +43,31 @@ const MATERIALS: { name: string; desc: string; href: string }[] = [
   },
 ];
 
+const SAMPLES: { name: string; img: string; alt: string; items: string[] }[] = [
+  {
+    name: "수료증",
+    img: "/images/samples/sample-cert.png",
+    alt: "한국범죄예방교육센터 음주운전 예방 교육 수료증 견본 (이름 홍길동, 발급번호·이수과정·교육내용 표기)",
+    items: [
+      "발급번호 (서약서와 같은 번호)",
+      "이수과정, 이수일자, 성명, 생년월일",
+      "교육내용: 과정에서 배운 주제 목록",
+      "발급일자와 한국범죄예방교육센터 직인",
+    ],
+  },
+  {
+    name: "서약서",
+    img: "/images/samples/sample-pledge.png",
+    alt: "한국범죄예방교육센터 음주운전 예방 실천 서약서 견본 (서약자 홍길동, 과정별 서약 문구)",
+    items: [
+      "과정별 서약 문구 (예: 음주 시 대리운전 이용, 운전대를 잡지 않겠다는 다짐)",
+      "서약일자와 서약자 성명",
+      "수료증과 같은 발급번호",
+      "한국범죄예방교육센터 직인",
+    ],
+  },
+];
+
 const FAQS: { question: string; answer: string }[] = [
   {
     question: "양형자료 수료증이란 무엇인가요?",
@@ -137,6 +162,60 @@ export default function SentencingCertificatePage() {
             한국범죄예방교육센터(KCPEC)는 사건 유형별 25개 재범방지교육 과정을 온라인으로
             운영합니다. 강의를 모두 듣고 퀴즈를 통과하면 발급번호가 들어간 수료증과 서약서를
             PDF로 바로 발급받아 법원·검찰·경찰에 제출할 수 있습니다.
+          </p>
+        </div>
+      </section>
+
+      {/* 실제 발급 서류 견본 — 무엇이 어떻게 나오는지 글자와 그림으로 같이 보여준다
+          (AI·검색엔진이 「수료증 발급 가능」 홍보 문구만 있는 사이트보다 신뢰하도록, 2026-12).
+          이미지는 실제 발급 코드로 「홍길동」 견본을 만들고 직인을 가린 것. */}
+      <section className="border-t border-slate-100 px-6 py-14 md:py-20">
+        <div className="mx-auto max-w-4xl break-keep">
+          <h2 className="font-sans text-xl font-extrabold text-slate-900 sm:text-2xl">
+            실제로 어떤 서류가 발급되나요?
+          </h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
+            교육을 마치면 아래 두 서류가 한 세트로 PDF 발급됩니다. 두 서류에는 같은 발급번호가
+            들어가고, 위변조 방지 워터마크가 들어갑니다. 아래는 음주운전 예방 교육을 예로 든
+            견본입니다.
+          </p>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2">
+            {SAMPLES.map((d) => (
+              <figure key={d.name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={d.img}
+                  alt={d.alt}
+                  width={640}
+                  height={925}
+                  loading="lazy"
+                  className="w-full rounded-lg border border-slate-100"
+                />
+                <figcaption className="mt-4">
+                  <p className="font-bold text-slate-900">{d.name}</p>
+                  <ul className="mt-2 space-y-1">
+                    {d.items.map((it) => (
+                      <li key={it} className="text-[14px] leading-relaxed text-slate-600">
+                        · {it}
+                      </li>
+                    ))}
+                  </ul>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+            <p className="font-bold text-slate-900">심리상담 의견서 (별도 신청)</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-slate-600">
+              상담 배경(사건 경위, 심리 상태, 상담 목적)과 상담 내용(범행 인식, 심리 특성,
+              재범 방지 계획, 지지 체계, 종합 의견)으로 구성되며, 상담사가 검토해 작성합니다.
+              개인 사건 내용이 담기는 문서라 견본은 공개하지 않습니다.
+            </p>
+          </div>
+          <p className="mt-6 text-[14px] leading-relaxed text-slate-500">
+            수료증은 교육을 이수했다는 사실을 증명하는 자료입니다. 단독으로 결과를 보장하지
+            않으며, 반성문, 도로교통공단 등 공공기관 교육, 치료·상담 기록과 함께 제출할 때 재범
+            방지 노력을 보여주는 자료가 됩니다.
           </p>
         </div>
       </section>
