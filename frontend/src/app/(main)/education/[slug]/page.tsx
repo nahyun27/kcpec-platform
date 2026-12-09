@@ -107,7 +107,7 @@ export default async function CaseLandingPage({
         </ul>
       </section>
 
-      {guide ? <GuideSection guide={guide} /> : null}
+      {guide ? <GuideSection guide={guide} name={guide.caseName ?? landing.name} /> : null}
 
       <section className="bg-slate-50 px-6 py-14 md:py-20">
         <div className="mx-auto max-w-4xl">
@@ -186,7 +186,7 @@ export default async function CaseLandingPage({
         </p>
       </section>
 
-      {guide ? <FaqSection guide={guide} name={landing.name} /> : null}
+      {guide ? <FaqSection guide={guide} name={guide.caseName ?? landing.name} /> : null}
 
       <section className="border-t border-slate-100 bg-white px-6 py-10">
         <div className="mx-auto max-w-4xl">
@@ -210,7 +210,8 @@ export default async function CaseLandingPage({
   );
 }
 
-function GuideSection({ guide }: { guide: CaseGuide }) {
+function GuideSection({ guide, name }: { guide: CaseGuide; name: string }) {
+  // 소제목은 사람들이 AI·검색창에 묻는 문장과 비슷하게, 사건 이름을 넣은 질문형으로.
   // 같은 질문의 행을 하나의 카드로 묶는다(모바일에서 표가 넘치지 않게).
   const groups: { question: string; rows: CaseGuide["checklist"] }[] = [];
   for (const row of guide.checklist) {
@@ -243,7 +244,7 @@ function GuideSection({ guide }: { guide: CaseGuide }) {
         </div>
 
         <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
-          재판부는 무엇을 보나요?
+          {name} 사건에서 재판부는 무엇을 보나요?
         </h3>
         <p className="mt-3 text-[15px] leading-relaxed text-slate-600">{guide.judgeIntro}</p>
         <ul className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -256,7 +257,7 @@ function GuideSection({ guide }: { guide: CaseGuide }) {
         </ul>
 
         <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
-          양형자료 체크리스트
+          {name} 양형자료는 무엇을 준비해야 하나요?
         </h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {groups.map((g) => (
@@ -278,7 +279,7 @@ function GuideSection({ guide }: { guide: CaseGuide }) {
         </div>
 
         <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
-          단계별로 언제 무엇을 준비하나요?
+          {name} 양형자료는 언제부터 준비해야 하나요?
         </h3>
         <ol className="mt-4 space-y-4">
           {guide.steps.map((step, i) => (
@@ -301,7 +302,7 @@ function GuideSection({ guide }: { guide: CaseGuide }) {
         </ol>
 
         <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
-          자주 하는 실수
+          {name} 양형자료 준비할 때 피해야 할 실수는?
         </h3>
         <ul className="mt-4 space-y-3">
           {guide.mistakes.map((m) => (
