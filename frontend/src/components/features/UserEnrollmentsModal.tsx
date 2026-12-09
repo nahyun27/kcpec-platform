@@ -56,7 +56,7 @@ export function UserEnrollmentsModal({
 
   async function handleWithdraw() {
     const ok = await dialog.confirm(
-      `${user.name ?? user.username} 님(${user.email})을 탈퇴 처리할까요?\n\n아이디·이메일·비밀번호·생년월일이 지워지고 다시 로그인할 수 없습니다. 결제·수료증 발급 기록은 법정 보관 기간(5년) 동안 남습니다. 되돌릴 수 없습니다.`,
+      `${user.name ?? user.username} 님(${user.email})을 탈퇴 처리할까요?\n\n아이디·이메일·비밀번호·이름·연락처·생년월일이 지워지고 다시 로그인할 수 없습니다. 결제·수료증 발급 기록은 법정 보관 기간(5년) 동안 남습니다. 되돌릴 수 없습니다.`,
       { title: "회원 탈퇴 처리", confirmText: "탈퇴 처리", tone: "danger" },
     );
     if (!ok) return;

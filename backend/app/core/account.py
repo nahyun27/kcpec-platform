@@ -11,8 +11,10 @@
 대상 기록까지 FK cascade 로 같이 날아가므로, row 는 남기되 로그인·식별용
 개인정보 필드만 지우는 "익명화" 방식을 쓴다 — 제6조의 "별도 보관"과 같은 취지.
 
-이름·연락처는 주문 쪽에 구매자 이름이 따로 저장돼 있지 않아(거래기록의
-구매자 식별 수단) 지우지 않는다. 이미 발급된 수료증/의견서(recipient_name
+이름·연락처도 지운다(2026-12). 탈퇴를 요청하는 사람은 개인정보 삭제를
+바라는 것이고, 새 사이트 가입자는 애초에 이름·연락처를 받지 않아 주문
+기록만 남는 것과 맞춘다. 결제 당사자 확인이 필요하면 주문(금액·일시·주문
+번호)과 토스 결제 내역으로 한다. 이미 발급된 수료증/의견서(recipient_name
 등)는 문서 자체에 스냅샷으로 남는다. 심리상담 설문 응답(자유서술, 가장
 민감한 항목)은 거래기록 보관의무 대상이 아니므로 본문만 삭제한다.
 """
@@ -32,6 +34,8 @@ def anonymize_user(db: Session, user: User) -> None:
     user.username = f"deleted_{user.id}_{anon_suffix}"
     user.email = f"deleted_{user.id}_{anon_suffix}@withdrawn.kcpec.local"
     user.password_hash = None
+    user.name = None
+    user.phone = None
     user.birth_date = None
     user.social_id = None
     user.password_reset_token = None
