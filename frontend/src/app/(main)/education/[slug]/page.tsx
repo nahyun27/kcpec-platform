@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowRight, CheckCircle2, MessageSquare, ShieldCheck } from "lucide-react";
 import { CASE_LANDINGS, getCaseLanding } from "@/lib/caseLandings";
+import { CASE_GUIDES, type CaseGuide } from "@/lib/caseGuides";
 import type { CourseListItem } from "@/types/course";
 
 const API_BASE_URL =
@@ -51,6 +52,7 @@ export default async function CaseLandingPage({
   const landing = getCaseLanding(slug);
   if (!landing) notFound();
 
+  const guide = CASE_GUIDES[landing.slug];
   const courses = await fetchCourses();
   const matched = landing.courseTitles
     .map((t) => courses.find((c) => c.title === t))
@@ -104,6 +106,8 @@ export default async function CaseLandingPage({
           ))}
         </ul>
       </section>
+
+      {guide ? <GuideSection guide={guide} /> : null}
 
       <section className="bg-slate-50 px-6 py-14 md:py-20">
         <div className="mx-auto max-w-4xl">
@@ -182,6 +186,8 @@ export default async function CaseLandingPage({
         </p>
       </section>
 
+      {guide ? <FaqSection guide={guide} name={landing.name} /> : null}
+
       <section className="border-t border-slate-100 bg-white px-6 py-10">
         <div className="mx-auto max-w-4xl">
           <p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
@@ -201,5 +207,169 @@ export default async function CaseLandingPage({
         </div>
       </section>
     </div>
+  );
+}
+
+function GuideSection({ guide }: { guide: CaseGuide }) {
+  // 같은 질문의 행을 하나의 카드로 묶는다(모바일에서 표가 넘치지 않게).
+  const groups: { question: string; rows: CaseGuide["checklist"] }[] = [];
+  for (const row of guide.checklist) {
+    const last = groups[groups.length - 1];
+    if (last && last.question === row.question) last.rows.push(row);
+    else groups.push({ question: row.question, rows: [row] });
+  }
+  return (
+    <section className="border-t border-slate-100 px-6 py-14 md:py-20">
+      <article className="mx-auto max-w-4xl break-keep">
+        <p className="text-xs font-bold uppercase tracking-widest text-[var(--color-accent)]">
+          양형자료 가이드
+        </p>
+        <h2 className="mt-2 font-sans text-2xl font-extrabold leading-snug text-slate-900 sm:text-3xl">
+          {guide.title}
+        </h2>
+
+        <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/60 p-5 sm:p-6">
+          <p className="text-sm font-bold text-[var(--color-primary)]">핵심 요약</p>
+          <ol className="mt-3 space-y-2">
+            {guide.summary.map((line, i) => (
+              <li key={i} className="flex gap-3 text-[15px] leading-relaxed text-slate-700">
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-[11px] font-bold text-white">
+                  {i + 1}
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
+          재판부는 무엇을 보나요?
+        </h3>
+        <p className="mt-3 text-[15px] leading-relaxed text-slate-600">{guide.judgeIntro}</p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+          {guide.judgePoints.map((p) => (
+            <li key={p.label} className="rounded-2xl border border-slate-200 p-4">
+              <p className="font-bold text-slate-900">{p.label}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{p.text}</p>
+            </li>
+          ))}
+        </ul>
+
+        <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
+          양형자료 체크리스트
+        </h3>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {groups.map((g) => (
+            <div key={g.question} className="rounded-2xl border border-slate-200 p-5">
+              <p className="text-sm font-bold text-[var(--color-primary)]">{g.question}</p>
+              <ul className="mt-3 space-y-3">
+                {g.rows.map((r) => (
+                  <li key={r.docs} className="flex gap-2.5">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-accent)]" />
+                    <div>
+                      <p className="text-[15px] font-semibold text-slate-900">{r.docs}</p>
+                      <p className="mt-0.5 text-[13px] leading-relaxed text-slate-500">{r.where}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
+          단계별로 언제 무엇을 준비하나요?
+        </h3>
+        <ol className="mt-4 space-y-4">
+          {guide.steps.map((step, i) => (
+            <li key={step.title} className="flex gap-4">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-sm font-bold text-white">
+                {i + 1}
+              </span>
+              <div className="pt-1">
+                <p className="font-bold text-slate-900">{step.title}</p>
+                <ul className="mt-2 space-y-1.5">
+                  {step.items.map((it) => (
+                    <li key={it} className="text-[15px] leading-relaxed text-slate-600">
+                      · {it}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
+          자주 하는 실수
+        </h3>
+        <ul className="mt-4 space-y-3">
+          {guide.mistakes.map((m) => (
+            <li key={m.label} className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+              <p className="font-bold text-slate-900">{m.label}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-slate-600">{m.text}</p>
+            </li>
+          ))}
+        </ul>
+
+        {guide.note ? (
+          <>
+            <h3 className="mt-12 font-sans text-lg font-extrabold text-slate-900 sm:text-xl">
+              {guide.note.title}
+            </h3>
+            <div className="mt-3 space-y-3">
+              {guide.note.body.map((para) => (
+                <p key={para} className="text-[15px] leading-relaxed text-slate-600">
+                  {para}
+                </p>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </article>
+    </section>
+  );
+}
+
+function FaqSection({ guide, name }: { guide: CaseGuide; name: string }) {
+  // 구글이 「자주 묻는 질문」으로 알아보도록 FAQPage 구조화 데이터를 같이 넣는다.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: guide.faq.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+  return (
+    <section className="bg-slate-50 px-6 py-14 md:py-20">
+      <div className="mx-auto max-w-4xl break-keep">
+        <h2 className="font-sans text-xl font-extrabold text-slate-900 sm:text-2xl">
+          {name} 양형자료 자주 묻는 질문
+        </h2>
+        <div className="mt-6 space-y-3">
+          {guide.faq.map((f) => (
+            <details
+              key={f.q}
+              className="group rounded-2xl border border-slate-200 bg-white p-5 open:shadow-sm"
+            >
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-bold text-slate-900">
+                <span>Q. {f.q}</span>
+                <span className="mt-0.5 text-slate-400 transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-600">{f.a}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-6 text-xs leading-relaxed text-slate-400">
+          이 글은 일반적인 정보이며, 개별 사건의 법률 판단은 변호사와 상담하시기 바랍니다.
+        </p>
+      </div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+    </section>
   );
 }
