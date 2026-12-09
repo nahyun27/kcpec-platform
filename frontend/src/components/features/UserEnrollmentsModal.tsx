@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { extendEnrollmentAccess, getAdminUserEnrollments } from "@/lib/api";
+import {
+  extendEnrollmentAccess,
+  getAdminUserEnrollments,
+  withdrawAdminUser,
+} from "@/lib/api";
 import type {
   AdminLectureProgressDetail,
   AdminUser,
@@ -13,12 +17,17 @@ import { useDialog } from "@/components/ui/DialogProvider";
 // 관리자 사용자 목록 / 주문 목록 등 여러 화면에서 "고객 클릭 → 수강현황 모달"
 // 로 재사용하기 위해 공용 컴포넌트로 분리(2026-09).
 export function UserEnrollmentsModal({
-  user,
+  user: initialUser,
   onClose,
+  onUserChange,
 }: {
   user: AdminUser;
   onClose: () => void;
+  // 탈퇴 처리 등으로 회원 정보가 바뀌면 목록 쪽 행도 갱신하도록 알려준다.
+  onUserChange?: (user: AdminUser) => void;
 }) {
+  const [user, setUser] = useState(initialUser);
+  const [withdrawing, setWithdrawing] = useState(false);
   const dialog = useDialog();
   const [rows, setRows] = useState<AdminUserEnrollmentRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +54,26 @@ export function UserEnrollmentsModal({
     }
   }
 
+  async function handleWithdraw() {
+    const ok = await dialog.confirm(
+      `${user.name ?? user.username} 님(${user.email})을 탈퇴 처리할까요?\n\n아이디·이메일·비밀번호·생년월일이 지워지고 다시 로그인할 수 없습니다. 결제·수료증 발급 기록은 법정 보관 기간(5년) 동안 남습니다. 되돌릴 수 없습니다.`,
+      { title: "회원 탈퇴 처리", confirmText: "탈퇴 처리", tone: "danger" },
+    );
+    if (!ok) return;
+    setWithdrawing(true);
+    try {
+      const updated = await withdrawAdminUser(user.id);
+      setUser(updated);
+      onUserChange?.(updated);
+      await dialog.alert("탈퇴 처리했습니다.");
+    } catch (e) {
+      const detail = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      await dialog.alert(detail ?? "탈퇴 처리에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setWithdrawing(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
@@ -64,6 +93,21 @@ export function UserEnrollmentsModal({
               {user.payment_count}건 · <span className="text-slate-400">누적</span> {user.total_payment.toLocaleString()}원
             </p>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          {!user.is_active ? (
+            <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-500">
+              탈퇴한 회원
+            </span>
+          ) : !user.is_admin ? (
+            <button
+              type="button"
+              onClick={handleWithdraw}
+              disabled={withdrawing}
+              className="rounded-md px-2.5 py-1 text-[12px] font-bold text-red-600 ring-1 ring-inset ring-red-200 hover:bg-red-50 disabled:opacity-50"
+            >
+              {withdrawing ? "처리 중..." : "탈퇴 처리"}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onClose}
@@ -73,6 +117,7 @@ export function UserEnrollmentsModal({
               <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
             </svg>
           </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto bg-slate-50/50 p-8">

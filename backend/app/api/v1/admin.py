@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.account import anonymize_user
 from app.core.admin import require_admin
 from app.core.cert_sequence import reserve_next_sequence
 from app.core.config import settings
@@ -362,6 +363,23 @@ def get_admin_user(user_id: int, db: Session = Depends(get_db)) -> AdminUser:
         payment_count=pay_count,
         total_payment=pay_amount,
     )
+
+
+@router.post("/users/{user_id}/withdraw", response_model=AdminUser)
+def admin_withdraw_user(user_id: int, db: Session = Depends(get_db)) -> AdminUser:
+    """관리자 탈퇴 처리(2026-12) — 고객이 전화·메일로 탈퇴를 요청했는데
+    직접 못 하는 경우(구회원은 대부분 비밀번호가 없어 마이페이지 탈퇴가
+    막힘)용. 본인 탈퇴와 같은 익명화 규칙을 쓴다. 결제·발급 기록은 남는다."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="사용자를 찾을 수 없습니다.")
+    if user.is_admin:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="관리자 계정은 탈퇴 처리할 수 없습니다.")
+    if not user.is_active:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="이미 탈퇴한 회원입니다.")
+    anonymize_user(db, user)
+    db.commit()
+    return get_admin_user(user_id, db)
 
 
 @router.get("/users/{user_id}/enrollments", response_model=list[AdminUserEnrollmentRow])

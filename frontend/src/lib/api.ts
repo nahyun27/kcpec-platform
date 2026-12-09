@@ -970,6 +970,12 @@ export async function getAdminUser(userId: number): Promise<AdminUser> {
   return data;
 }
 
+// 고객 요청 탈퇴를 관리자가 대신 처리(본인 탈퇴와 같은 익명화). 갱신된 회원 정보를 돌려준다.
+export async function withdrawAdminUser(userId: number): Promise<AdminUser> {
+  const { data } = await api.post<AdminUser>(`/admin/users/${userId}/withdraw`);
+  return data;
+}
+
 export async function getAdminUserEnrollments(
   userId: number,
 ): Promise<AdminUserEnrollmentRow[]> {

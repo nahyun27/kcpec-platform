@@ -18,6 +18,7 @@ from jose import JWTError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.account import anonymize_user
 from app.core.config import settings
 from app.core.cookies import clear_auth_cookies, get_refresh_token, set_auth_cookies
 from app.core.database import get_db
@@ -33,7 +34,6 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.models.counseling import CounselingSurvey
 from app.models.lawyer_partner import LawyerPartner, LawyerPartnerStatus
 from app.models.user import User
 from app.schemas.auth import (
@@ -371,23 +371,7 @@ def delete_me(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    """회원 탈퇴.
-
-    개인정보처리방침 제2조에 따르면 "홈페이지 회원 가입 및 관리" 목적의
-    개인정보(아이디·비밀번호·생년월일·이메일 등)는 탈퇴 시까지만 보유하고,
-    "재화 또는 서비스 제공" 관련 기록(주문/결제/발급 서류)은 전자상거래법에
-    따라 탈퇴 여부와 무관하게 5년간 보관 의무가 있다(계약/청약철회·대금결제·
-    공급기록). 그래서 예전처럼 is_active=False 만 세우고 개인정보를 그대로
-    남겨두면 안 되고, 반대로 User row 를 통째로 지우면 orders/issued_documents
-    등 법정 보관 대상 기록까지 FK cascade 로 같이 날아간다.
-
-    그래서 row 는 남기되(주문·발급서류의 FK 무결성 유지) 식별 가능한 개인정보
-    필드만 지우는 "익명화" 방식을 쓴다 — 제6조의 "별도 보관"과 같은 취지.
-    이미 발급된 수료증/의견서(recipient_name 등)는 문서 자체에 스냅샷으로
-    저장돼 있어 법원 재확인 용도로 계속 유효하게 남는다. 심리상담 설문
-    응답(자유서술, 가장 민감한 항목)은 거래기록 보관의무 대상이 아니므로
-    본문만 삭제한다.
-    """
+    """회원 탈퇴. 익명화 규칙은 app.core.account.anonymize_user 참고."""
     is_social = current_user.social_provider is not None
     if not is_social:
         if not payload.password:
@@ -403,25 +387,7 @@ def delete_me(
                 detail="비밀번호가 올바르지 않습니다.",
             )
 
-    anon_suffix = secrets.token_hex(4)
-    current_user.username = f"deleted_{current_user.id}_{anon_suffix}"
-    current_user.email = f"deleted_{current_user.id}_{anon_suffix}@withdrawn.kcpec.local"
-    current_user.password_hash = None
-    current_user.birth_date = None
-    current_user.social_id = None
-    current_user.password_reset_token = None
-    current_user.password_reset_expires_at = None
-    current_user.email_verify_token = None
-    current_user.email_verify_expires_at = None
-    current_user.is_verified = False
-    current_user.is_active = False
-
-    surveys = db.scalars(
-        select(CounselingSurvey).where(CounselingSurvey.user_id == current_user.id)
-    ).all()
-    for survey in surveys:
-        survey.responses = {"_redacted": "회원 탈퇴로 삭제된 응답입니다."}
-
+    anonymize_user(db, current_user)
     db.commit()
     return {"detail": "탈퇴가 완료되었습니다."}
 

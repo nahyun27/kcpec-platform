@@ -344,7 +344,15 @@ function AdminUsersPageInner() {
       </div>
 
       {openUser ? (
-        <UserEnrollmentsModal user={openUser} onClose={() => setOpenUser(null)} />
+        <UserEnrollmentsModal
+          user={openUser}
+          onClose={() => setOpenUser(null)}
+          onUserChange={(u) =>
+            setData((d) =>
+              d ? { ...d, items: d.items.map((x) => (x.id === u.id ? u : x)) } : d,
+            )
+          }
+        />
       ) : null}
     </div>
   );
