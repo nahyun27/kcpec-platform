@@ -31,6 +31,8 @@ class AdminLawyerPartnerRow(BaseModel):
     created_at: datetime
     # 이 파트너를 선택해 들어온 누적 주문 수(결제완료 기준) — 리퍼럴 통계용.
     referral_order_count: int
+    # 같은 주문들의 결제금액 합계(원). 환불된 주문은 결제완료가 아니라 빠진다.
+    referral_total_amount: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

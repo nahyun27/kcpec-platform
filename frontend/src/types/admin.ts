@@ -77,6 +77,7 @@ export type AdminLawyerPartnerRow = {
   status: LawyerPartnerStatus;
   created_at: string;
   referral_order_count: number;
+  referral_total_amount: number;
 };
 
 // 환불 확인창에서 "이 주문을 환불하면 같이 환불되는 항목"을 보여주기 위한

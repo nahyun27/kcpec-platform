@@ -370,7 +370,12 @@ export default function AdminLawyerPartnersPage() {
                       {STATUS_BADGE[r.status].label}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right font-mono">{r.referral_order_count}건</td>
+                  <td className="px-4 py-3 text-right font-mono">
+                    <div>{r.referral_order_count}건</div>
+                    <div className="mt-0.5 whitespace-nowrap text-[12px] font-bold text-slate-900">
+                      {r.referral_total_amount.toLocaleString()}원
+                    </div>
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       {r.status === "pending" ? (

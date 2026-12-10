@@ -2627,18 +2627,19 @@ def delete_faq(faq_id: int, db: Session = Depends(get_db)) -> OkResponse:
 # ---------- 변호사 사무실 리퍼럴 파트너 ----------------------------------------
 
 
-def _partner_referral_count(db: Session, partner_id: int) -> int:
-    return (
-        db.scalar(
-            select(func.count(Order.id)).where(
-                Order.lawyer_partner_id == partner_id, Order.status == OrderStatus.PAID
-            )
+def _partner_referral_count(db: Session, partner_id: int) -> tuple[int, int]:
+    """(결제완료 주문 수, 결제금액 합계)."""
+    count, amount = db.execute(
+        select(func.count(Order.id), func.coalesce(func.sum(Order.amount), 0)).where(
+            Order.lawyer_partner_id == partner_id, Order.status == OrderStatus.PAID
         )
-        or 0
-    )
+    ).one()
+    return int(count), int(amount)
 
 
-def _admin_partner_row(partner: LawyerPartner, referral_order_count: int) -> AdminLawyerPartnerRow:
+def _admin_partner_row(
+    partner: LawyerPartner, referral: tuple[int, int] = (0, 0)
+) -> AdminLawyerPartnerRow:
     return AdminLawyerPartnerRow(
         id=partner.id,
         law_firm_name=partner.law_firm_name,
@@ -2649,7 +2650,8 @@ def _admin_partner_row(partner: LawyerPartner, referral_order_count: int) -> Adm
         portal_token=partner.portal_token,
         status=partner.status,
         created_at=partner.created_at,
-        referral_order_count=referral_order_count,
+        referral_order_count=referral[0],
+        referral_total_amount=referral[1],
     )
 
 
@@ -2670,22 +2672,27 @@ def _send_portal_email(partner: LawyerPartner) -> bool:
 def admin_list_lawyer_partners(db: Session = Depends(get_db)) -> list[AdminLawyerPartnerRow]:
     """비활성 항목까지 전부 반환(관리자 목록용) + 파트너별 누적 결제완료
     주문 수(리퍼럴 통계)."""
-    counts: dict[int, int] = dict(
-        db.execute(
-            select(Order.lawyer_partner_id, func.count(Order.id))
+    counts: dict[int, tuple[int, int]] = {
+        pid: (int(cnt), int(amt))
+        for pid, cnt, amt in db.execute(
+            select(
+                Order.lawyer_partner_id,
+                func.count(Order.id),
+                func.coalesce(func.sum(Order.amount), 0),
+            )
             .where(
                 Order.lawyer_partner_id.is_not(None),
                 Order.status == OrderStatus.PAID,
             )
             .group_by(Order.lawyer_partner_id)
         ).all()
-    )
+    }
     partners = list(
         db.scalars(
             select(LawyerPartner).order_by(LawyerPartner.created_at.desc())
         ).all()
     )
-    return [_admin_partner_row(p, counts.get(p.id, 0)) for p in partners]
+    return [_admin_partner_row(p, counts.get(p.id, (0, 0))) for p in partners]
 
 
 @router.post(
@@ -2711,7 +2718,7 @@ def create_lawyer_partner(
     db.add(partner)
     db.commit()
     db.refresh(partner)
-    return _admin_partner_row(partner, 0)
+    return _admin_partner_row(partner)
 
 
 @router.patch("/lawyer-partners/{partner_id}", response_model=AdminLawyerPartnerRow)
