@@ -1319,8 +1319,10 @@ function OrderRow({
                 order={order}
                 isCourseCompleted={isCourseCompleted}
                 progressPct={progressPct}
+                showRefund={false}
               />
               {!hasCounseling ? <CounselingUpsell /> : null}
+              {!order.detention_inmate ? <RefundRequestControl order={order} /> : null}
             </>
           )}
         </div>
@@ -1376,10 +1378,13 @@ function OrderPaidDetails({
   order,
   isCourseCompleted,
   progressPct,
+  showRefund = true,
 }: {
   order: OrderWithExtras;
   isCourseCompleted: boolean;
   progressPct: number;
+  // 단건 카드는 환불 신청을 카드 맨 아래(상담 안내 밑)로 따로 그린다(2026-12).
+  showRefund?: boolean;
 }) {
   const reviewPrompt = useReviewPrompt();
   const hasStarted = progressPct > 0;
@@ -1482,7 +1487,7 @@ function OrderPaidDetails({
             </Link>
           </div>
         )}
-        {!isDetention ? <RefundRequestControl order={order} /> : null}
+        {showRefund && !isDetention ? <RefundRequestControl order={order} /> : null}
       </div>
     </>
   );

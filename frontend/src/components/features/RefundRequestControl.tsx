@@ -140,7 +140,7 @@ export function RefundRequestControl({ order }: { order: OrderResponse }) {
             type="button"
             onClick={openForm}
             disabled={busy}
-            className="text-[11px] text-slate-300 hover:text-slate-500 disabled:opacity-50"
+            className="text-[11px] text-slate-400 hover:text-slate-600 disabled:opacity-50"
           >
             환불 신청
           </button>
