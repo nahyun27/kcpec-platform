@@ -355,7 +355,7 @@ export default function GuidePage() {
               { icon: <BookOpen className="h-4 w-4" />, name: "내 강의실", desc: "강의 이어보기, 퀴즈, 수료증 발급·다운로드" },
               { icon: <Download className="h-4 w-4" />, name: "내 서류", desc: "받을 수 있는 서류와 준비 중인 서류를 한곳에" },
               { icon: <FileText className="h-4 w-4" />, name: "심리상담", desc: "설문 작성, 진행 상태, 의견서·부가 자료" },
-              { icon: <CreditCard className="h-4 w-4" />, name: "결제 내역", desc: "결제·가상계좌 정보, 환불 신청" },
+              { icon: <CreditCard className="h-4 w-4" />, name: "결제 내역", desc: "결제·가상계좌 정보" },
               { icon: <MessageSquare className="h-4 w-4" />, name: "1:1 문의", desc: "본인만 보는 문의, 답변은 마이페이지에서 확인" },
             ].map((t) => (
               <div key={t.name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -397,16 +397,15 @@ export default function GuidePage() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-3xl border border-emerald-200 bg-emerald-50/50 p-6">
               <p className="flex items-center gap-2 font-extrabold text-emerald-800">
-                <Undo2 className="h-5 w-5" /> 온라인으로 바로 신청
+                <Undo2 className="h-5 w-5" /> 환불 가능한 경우
               </p>
               <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-slate-700">
                 <Bullet>결제 후 7일 이내, 아직 수강을 시작하지 않은 강의</Bullet>
                 <Bullet>결제 후 7일 이내, 아직 작성을 시작하지 않은 반성문·탄원서</Bullet>
               </ul>
               <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm leading-relaxed text-slate-600">
-                <b>마이페이지 › 결제 내역</b>(또는 내 강의실)의 <b>환불 신청</b>을 누르세요. 함께 결제한 항목이
-                여러 개면 <b>묶음 전체 환불 신청</b>도 할 수 있어요. 가상계좌로 결제했다면 환불받을 계좌를 함께
-                적어 주세요.
+                <b>1:1 문의</b>에 환불을 원하는 항목을 적어 남겨 주세요. 확인 후 처리해 드려요. 가상계좌로
+                결제했다면 환불받을 은행·계좌번호·예금주를 함께 적어 주세요.
               </p>
             </div>
             <div className="rounded-3xl border border-slate-200 bg-white p-6">
