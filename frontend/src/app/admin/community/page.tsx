@@ -37,6 +37,7 @@ import {
   type PostListItem,
 } from "@/types/community";
 import { useDialog } from "@/components/ui/DialogProvider";
+import { UserEnrollmentsModal } from "@/components/features/UserEnrollmentsModal";
 
 type UnifiedRow = {
   table: "notice" | "post";
@@ -279,6 +280,18 @@ function AdminCommunityPage() {
     return filtered.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   }, [filter, notices, qnas, columns, reviews]);
 
+  // 작성자 클릭 → 그 회원의 수강·결제 현황 창(2026-12).
+  const [authorUser, setAuthorUser] = useState<AdminUser | null>(null);
+  async function openAuthor(postId: number) {
+    try {
+      const { user } = await getPostAuthorOrders(postId);
+      if (user) setAuthorUser(user);
+      else await dialog.alert("회원 정보가 없는 글입니다(탈퇴했거나 예전 익명 글).");
+    } catch {
+      await dialog.alert("회원 정보를 불러오지 못했습니다.");
+    }
+  }
+
   async function handleDelete(row: UnifiedRow) {
     if (!(await dialog.confirm(`"${row.title}" 을(를) 삭제하시겠습니까?`))) return;
     try {
@@ -381,12 +394,20 @@ function AdminCommunityPage() {
                               <span className="text-slate-200">{"★".repeat(5 - r.rating)}</span>
                             </span>
                           ) : null}
-                          <span
+                          <button
+                            type="button"
                             title={r.title}
-                            className="block min-w-0 truncate text-[13px] font-semibold text-slate-900"
+                            onClick={() =>
+                              r.category === "qna"
+                                ? setReplying(r)
+                                : r.category === "review"
+                                  ? setOpenReviewId(openReviewId === r.id ? null : r.id)
+                                  : setEditing(r)
+                            }
+                            className="block min-w-0 truncate text-left text-[13px] font-semibold text-slate-900 hover:text-[var(--color-accent)] hover:underline"
                           >
                             {r.title}
-                          </span>
+                          </button>
                           {r.category === "review" && r.content ? (
                             <button
                               type="button"
@@ -407,7 +428,17 @@ function AdminCommunityPage() {
                         className="max-w-[120px] truncate whitespace-nowrap px-4 py-3 text-slate-500"
                         title={displayAuthor(r.category, r.author)}
                       >
-                        {displayAuthor(r.category, r.author)}
+                        {r.table === "post" && (r.category === "qna" || r.category === "review") ? (
+                          <button
+                            type="button"
+                            onClick={() => openAuthor(r.id)}
+                            className="max-w-full truncate text-left text-[var(--color-accent)] hover:underline"
+                          >
+                            {displayAuthor(r.category, r.author)}
+                          </button>
+                        ) : (
+                          displayAuthor(r.category, r.author)
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-700">
                         {r.view_count.toLocaleString()}
@@ -457,6 +488,9 @@ function AdminCommunityPage() {
       ) : null}
       {editing ? (
         <EditModal row={editing} onClose={() => setEditing(null)} onSaved={reload} />
+      ) : null}
+      {authorUser ? (
+        <UserEnrollmentsModal user={authorUser} onClose={() => setAuthorUser(null)} />
       ) : null}
       {replying ? (
         <ReplyModal

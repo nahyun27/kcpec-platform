@@ -94,6 +94,14 @@ export function UserEnrollmentsModal({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+          <a
+            href={`/admin/orders?user_id=${user.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md px-2.5 py-1 text-[12px] font-bold text-[var(--color-accent)] ring-1 ring-inset ring-blue-200 hover:bg-blue-50"
+          >
+            주문·환불
+          </a>
           {!user.is_active ? (
             <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-500">
               탈퇴한 회원
