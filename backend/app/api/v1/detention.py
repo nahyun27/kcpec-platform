@@ -618,6 +618,29 @@ def admin_patch_detention(
     return _admin_row(db, a)
 
 
+@admin_router.post("/{application_id}/confirm-learning", response_model=AdminDetentionRow)
+def admin_confirm_detention_learning(
+    application_id: int, db: Session = Depends(get_db)
+) -> AdminDetentionRow:
+    """관리자가 보호자 대신 학습 완료를 확인(2026-12). 급하게 수료증이 필요한
+    경우용으로 발송 후 7일 대기를 건너뛴다. 자료 발송은 끝난 상태여야 한다."""
+    a = db.get(DetentionApplication, application_id)
+    if a is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="신청을 찾을 수 없습니다.")
+    if a.learning_confirmed_at is None:
+        if a.status != DetentionStatus.MATERIALS_SENT or a.materials_sent_at is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, detail="교육자료 발송 완료 처리부터 해주세요."
+            )
+        now = datetime.now(timezone.utc)
+        a.learning_confirmed_at = now
+        note = f"[{now.astimezone(KST):%Y-%m-%d %H:%M}] 관리자가 학습 완료 확인 대신 처리(7일 대기 생략)"
+        a.admin_memo = f"{a.admin_memo}\n{note}" if a.admin_memo else note
+        db.commit()
+        db.refresh(a)
+    return _admin_row(db, a)
+
+
 @admin_router.post(
     "/{application_id}/orders/{order_id}/issue", response_model=AdminDetentionRow
 )

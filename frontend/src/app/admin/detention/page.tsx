@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import {
   absUrl,
   getAdminDetentionList,
+  adminConfirmDetentionLearning,
   issueDetentionCertificate,
   patchAdminDetention,
   sendDetentionCertificates,
@@ -120,6 +121,20 @@ export default function AdminDetentionPage() {
       { title: "자료 발송 완료 처리", confirmText: "발송했어요", cancelText: "아직이에요" },
     );
     if (ok) saveInfo(r, "materials_sent");
+  };
+
+  // 보호자 확인을 기다리지 않고 관리자가 대신 확인 — 급하게 수료증이 필요할 때.
+  const adminConfirm = async (r: AdminDetentionRow) => {
+    const ok = await dialog.confirm(
+      `${r.inmate_name}님 학습 완료를 관리자가 대신 확인할까요?\n\n` +
+        "• 7일 대기 없이 바로 과목별 수료증을 발급할 수 있게 됩니다.\n" +
+        "• 처리 기록이 관리자 메모에 남습니다.",
+      { title: "학습 완료 대신 확인", confirmText: "대신 확인" },
+    );
+    if (!ok) return;
+    run(`confirm-${r.id}`, async () => {
+      replaceRow(await adminConfirmDetentionLearning(r.id));
+    });
   };
 
   const issue = (r: AdminDetentionRow, orderId: number) =>
@@ -314,6 +329,16 @@ export default function AdminDetentionPage() {
                           ? `보호자 학습 완료 확인 대기 (${new Date(r.confirm_available_at).toLocaleDateString("ko-KR")} 이후 확인 가능)`
                           : "교육자료 발송 후 보호자 확인이 가능합니다."}
                     </p>
+                    {!confirmed && r.status === "materials_sent" ? (
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => adminConfirm(r)}
+                        className="w-fit rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        {busy === `confirm-${r.id}` ? "처리 중..." : "관리자가 학습 완료 대신 확인 (바로 발급 가능)"}
+                      </button>
+                    ) : null}
                     <ul className="space-y-2">
                       {courseOrders.map((o) => (
                         <li key={o.order_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">

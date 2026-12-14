@@ -1413,6 +1413,12 @@ export async function patchAdminDetention(
   return data;
 }
 
+// 보호자 대신 관리자가 학습 완료 확인(7일 대기 생략) — 급하게 수료증이 필요할 때.
+export async function adminConfirmDetentionLearning(id: number): Promise<AdminDetentionRow> {
+  const { data } = await api.post<AdminDetentionRow>(`/admin/detention/${id}/confirm-learning`);
+  return data;
+}
+
 // 수료증 PDF 변환이 과정당 수~십수 초 걸려 타임아웃을 넉넉히 둔다.
 export async function issueDetentionCertificate(
   id: number,
