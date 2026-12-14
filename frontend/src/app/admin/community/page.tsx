@@ -22,7 +22,9 @@ import {
   aiDraftAdminPostReply,
   patchFaq,
   uploadNoticeAttachment,
+  getPostAuthorOrders,
 } from "@/lib/api";
+import type { AdminOrderRow, AdminUser } from "@/types/admin";
 import {
   COMMUNITY_LABEL,
   FAQ_CATEGORY_LABEL,
@@ -1166,6 +1168,67 @@ function EditModal({
   );
 }
 
+const ORDER_STATUS_TEXT: Record<string, { label: string; cls: string }> = {
+  paid: { label: "결제완료", cls: "bg-emerald-50 text-emerald-700" },
+  pending: { label: "입금대기", cls: "bg-amber-50 text-amber-700" },
+  cancelled: { label: "취소", cls: "bg-zinc-100 text-zinc-500" },
+  refunded: { label: "환불", cls: "bg-red-50 text-red-600" },
+};
+
+// 1:1 문의 답변 창 위쪽 — 문의한 회원이 뭘 주문했고 지금 상태가 어떤지(2026-12).
+// 환불 같은 처리는 그 회원 주문만 걸러진 주문 화면에서 한다(새 탭).
+function AuthorOrdersPanel({ postId }: { postId: number }) {
+  const [data, setData] = useState<{ user: AdminUser | null; orders: AdminOrderRow[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    getPostAuthorOrders(postId).then(setData).catch(() => setFailed(true));
+  }, [postId]);
+
+  if (failed) return <p className="text-xs text-red-600">문의한 회원의 주문을 불러오지 못했습니다.</p>;
+  if (data == null) return <p className="text-xs text-zinc-500">문의한 회원의 주문을 불러오는 중...</p>;
+  if (data.user == null)
+    return <p className="rounded border border-zinc-200 px-3 py-2 text-xs text-zinc-500">회원 정보가 없는 문의입니다(탈퇴했거나 예전 익명 글).</p>;
+  const u = data.user;
+  return (
+    <div className="rounded border border-zinc-200 bg-white px-3 py-2.5 text-sm">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-zinc-600">
+          <span className="font-bold text-slate-900">{u.name ?? u.username}</span> · {u.email}
+          {u.phone ? ` · ${u.phone}` : ""}
+        </p>
+        <span className="flex gap-3 text-xs font-bold">
+          <a href={`/admin/users?user_id=${u.id}`} target="_blank" rel="noreferrer" className="text-[var(--color-accent)] hover:underline">
+            수강 현황
+          </a>
+          <a href={`/admin/orders?user_id=${u.id}`} target="_blank" rel="noreferrer" className="text-[var(--color-accent)] hover:underline">
+            주문 관리(환불)에서 열기
+          </a>
+        </span>
+      </div>
+      {data.orders.length === 0 ? (
+        <p className="text-xs text-zinc-500">주문 내역이 없습니다.</p>
+      ) : (
+        <ul className="max-h-44 space-y-1 overflow-y-auto">
+          {data.orders.map((o) => {
+            const st = ORDER_STATUS_TEXT[o.status] ?? { label: o.status, cls: "bg-zinc-100 text-zinc-600" };
+            return (
+              <li key={o.id} className="flex items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate text-slate-800">
+                  {o.course_title}
+                  <span className="ml-1.5 text-zinc-400">
+                    {new Date(o.created_at).toLocaleDateString("ko-KR")} · {o.amount.toLocaleString()}원
+                  </span>
+                </span>
+                <span className={`shrink-0 rounded px-1.5 py-0.5 font-bold ${st.cls}`}>{st.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ReplyModal({
   row,
   onClose,
@@ -1245,6 +1308,7 @@ function ReplyModal({
             ) : null}
           </div>
         </div>
+        {row.category === "qna" && row.table === "post" ? <AuthorOrdersPanel postId={row.id} /> : null}
         {row.category === "qna" ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-indigo-100 bg-indigo-50/60 px-3 py-2.5">
             <p className="text-xs text-indigo-900">

@@ -60,6 +60,8 @@ function AdminOrdersPage() {
   const pathname = usePathname();
   const router = useRouter();
   const statusParam = search.get("status");
+  // 1:1 문의 화면 등에서 특정 회원 주문만 보려고 들어온 경우(?user_id=).
+  const userIdParam = Number(search.get("user_id")) || undefined;
   const filter: FilterValue = isFilterValue(statusParam) ? statusParam : "all";
 
   const [page, setPage] = useState(1);
@@ -137,6 +139,7 @@ function AdminOrdersPage() {
         status: filter === "all" ? undefined : filter,
         page,
         size,
+        user_id: userIdParam,
       });
       setData(d);
     } catch {
@@ -147,7 +150,7 @@ function AdminOrdersPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, page]);
+  }, [filter, page, userIdParam]);
 
   async function handleConfirm(row: AdminOrderRow) {
     if (
@@ -316,6 +319,12 @@ function AdminOrdersPage() {
           전체 주문 내역 / 가상계좌 입금 확인 / 발급 문서 조회
           {data ? <> · 총 {data.total.toLocaleString()}건</> : null}
         </p>
+        {userIdParam ? (
+          <p className="mt-2 inline-flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">
+            {data?.items[0] ? `${data.items[0].name ?? data.items[0].username} 님 주문만 보는 중` : "한 회원의 주문만 보는 중"}
+            <a href="/admin/orders" className="underline">전체 보기</a>
+          </p>
+        ) : null}
       </header>
 
       <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100/80 p-1.5 shadow-inner">

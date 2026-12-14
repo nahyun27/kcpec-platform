@@ -795,7 +795,9 @@ def set_quiz(course_id: int, payload: QuizSet, db: Session = Depends(get_db)) ->
 # orderId 로 쓸 Order row 부터 미리 만들어야 함) 목록에 이런 "빈 시도"가
 # 계속 쌓여서 관리자 화면을 어지럽혔다(2026-09, 실사용 중 지적) — 관리자
 # 화면에서만 안 보이게 걸러내고, 데이터/자동취소 로직은 그대로 둔다.
-def _order_query_for_admin(db: Session, *, status_filter: OrderStatus | None):
+def _order_query_for_admin(
+    db: Session, *, status_filter: OrderStatus | None, user_id: int | None = None
+):
     base = (
         select(Order, User, Course, LawyerPartner)
         .join(User, User.id == Order.user_id)
@@ -813,6 +815,8 @@ def _order_query_for_admin(db: Session, *, status_filter: OrderStatus | None):
     )
     if status_filter is not None:
         base = base.where(Order.status == status_filter)
+    if user_id is not None:
+        base = base.where(Order.user_id == user_id)
     return base
 
 
@@ -821,6 +825,7 @@ def list_orders(
     status_filter: OrderStatus | None = Query(default=None, alias="status"),
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=200),
+    user_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> AdminOrdersResponse:
     count_stmt = select(func.count(Order.id)).where(
@@ -834,10 +839,12 @@ def list_orders(
     )
     if status_filter is not None:
         count_stmt = count_stmt.where(Order.status == status_filter)
+    if user_id is not None:
+        count_stmt = count_stmt.where(Order.user_id == user_id)
     total = db.scalar(count_stmt) or 0
 
     rows = db.execute(
-        _order_query_for_admin(db, status_filter=status_filter)
+        _order_query_for_admin(db, status_filter=status_filter, user_id=user_id)
         .order_by(Order.created_at.desc())
         .offset((page - 1) * size)
         .limit(size)
@@ -2561,6 +2568,31 @@ def patch_post_reply(
             )
 
     return PostDetail.model_validate(post)
+
+
+class PostAuthorOrders(BaseModel):
+    user: AdminUser | None
+    orders: list[AdminOrderRow]
+
+
+@router.get("/posts/{post_id}/author-orders", response_model=PostAuthorOrders)
+def post_author_orders(post_id: int, db: Session = Depends(get_db)) -> PostAuthorOrders:
+    """1:1 문의 답변 화면에서 문의한 회원의 주문·상태를 바로 보기 위함(2026-12).
+    환불 등 처리는 주문 화면(같은 회원으로 걸러진 상태)에서 한다."""
+    post = db.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="게시글을 찾을 수 없습니다.")
+    if post.user_id is None or db.get(User, post.user_id) is None:
+        return PostAuthorOrders(user=None, orders=[])
+    rows = db.execute(
+        _order_query_for_admin(db, status_filter=None, user_id=post.user_id)
+        .order_by(Order.created_at.desc())
+        .limit(50)
+    ).all()
+    return PostAuthorOrders(
+        user=get_admin_user(post.user_id, db),
+        orders=[_row_from_order(o, u, c, lp) for (o, u, c, lp) in rows],
+    )
 
 
 class InquiryDraftResponse(BaseModel):

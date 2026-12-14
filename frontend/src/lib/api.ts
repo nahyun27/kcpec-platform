@@ -62,6 +62,7 @@ import type {
   VisitorStats,
   AdminSurveyDetail,
   AdminSurveyRow,
+  AdminOrderRow,
   AdminUser,
   AdminUserEnrollmentRow,
   AdminUsersResponse,
@@ -722,8 +723,18 @@ export async function getAdminUsers(
   return data;
 }
 
+// 1:1 문의 답변 화면용 — 문의한 회원과 그 회원의 주문(상태 포함).
+export async function getPostAuthorOrders(
+  postId: number,
+): Promise<{ user: AdminUser | null; orders: AdminOrderRow[] }> {
+  const { data } = await api.get<{ user: AdminUser | null; orders: AdminOrderRow[] }>(
+    `/admin/posts/${postId}/author-orders`,
+  );
+  return data;
+}
+
 export async function getAdminOrders(
-  filter: { status?: string; page?: number; size?: number } = {},
+  filter: { status?: string; page?: number; size?: number; user_id?: number } = {},
 ): Promise<AdminOrdersResponse> {
   const { data } = await api.get<AdminOrdersResponse>("/admin/orders", { params: filter });
   return data;
