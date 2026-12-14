@@ -13,9 +13,10 @@ import { useDialog } from "@/components/ui/DialogProvider";
 import type { BundleRefundCheck, OrderResponse, RefundAccountInput } from "@/types/order";
 import { legalLetterTypeFromCourseTitle } from "@/types/legalLetter";
 
-// 고객 화면의 환불 신청 버튼 노출 여부(2026-12 고객사 결정: 숨김, 환불은 1:1 문의로
-// 받아 관리자가 주문 화면에서 처리). 이미 접수된 신청·거절 사유 표시는 그대로 둔다.
-const SHOW_REFUND_BUTTON = false;
+// 고객 화면의 환불 신청 버튼(2026-12 고객사 결정): 안내 문구 없이 아주 옅은 작은
+// 글씨로만 둔다. 눈에 띄면 환불 고민을 부추겨서. 이미 접수된 신청·거절 사유 표시는 그대로.
+const SHOW_REFUND_BUTTON = true;
+const SHOW_BUNDLE_REFUND = false;
 
 // 수강 전 강의 환불 신청(2026-11). 고객이 신청하면 관리자가 승인해야 실제
 // 환불된다. 토스 가상계좌 결제 건은 환불받을 계좌를 함께 받는다.
@@ -134,13 +135,12 @@ export function RefundRequestControl({ order }: { order: OrderResponse }) {
         </p>
       ) : null}
       {eligible && SHOW_REFUND_BUTTON ? (
-        <div className="flex items-center justify-end gap-2 text-xs text-slate-400">
-          <span>{isLetter ? "작성 전이라 환불할 수 있어요" : "수강 전이라 환불할 수 있어요"}</span>
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={openForm}
             disabled={busy}
-            className="font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900 disabled:opacity-50"
+            className="text-[11px] text-slate-300 hover:text-slate-500 disabled:opacity-50"
           >
             환불 신청
           </button>
@@ -191,7 +191,8 @@ export function BundleRefundControl({ bundleId, orders }: { bundleId: string; or
     const ov = overrides.get(o.id);
     return o.status === "paid" && (ov ? ov.eligible : !!o.refund_eligible);
   }).length;
-  if (!SHOW_REFUND_BUTTON || eligibleCount < 2) return null;
+  // 묶음 전체 환불 신청은 눈에 띄는 큰 버튼이라 숨긴다(항목별 옅은 링크만 남김).
+  if (!SHOW_BUNDLE_REFUND || eligibleCount < 2) return null;
 
   async function open() {
     setBusy(true);
