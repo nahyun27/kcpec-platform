@@ -117,6 +117,8 @@ function AdminCommunityPage() {
   const router = useRouter();
   const tabParam = search.get("tab");
   const filter: Filter = isFilter(tabParam) ? tabParam : "all";
+  // 1:1 문의는 작성자·관리자만 보는 글이라 조회수가 의미 없어 열을 뺀다(2026-12).
+  const showViews = filter !== "qna";
 
   function setFilter(next: Filter) {
     const params = new URLSearchParams(search.toString());
@@ -361,7 +363,7 @@ function AdminCommunityPage() {
                   <th className="px-4 py-3">카테고리</th>
                   <th className="px-4 py-3">제목</th>
                   <th className="px-4 py-3">작성자</th>
-                  <th className="px-4 py-3 text-right">조회수</th>
+                  {showViews ? <th className="px-4 py-3 text-right">조회수</th> : null}
                   <th className="px-4 py-3">작성일</th>
                   <th className="px-4 py-3">액션</th>
                 </tr>
@@ -369,7 +371,7 @@ function AdminCommunityPage() {
               <tbody className="divide-y divide-slate-100">
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-zinc-500">
+                    <td colSpan={showViews ? 6 : 5} className="px-4 py-10 text-center text-sm text-zinc-500">
                       게시물이 없습니다.
                     </td>
                   </tr>
@@ -440,9 +442,11 @@ function AdminCommunityPage() {
                           displayAuthor(r.category, r.author)
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-700">
-                        {r.view_count.toLocaleString()}
-                      </td>
+                      {showViews ? (
+                        <td className="px-4 py-3 text-right font-medium text-slate-700">
+                          {r.view_count.toLocaleString()}
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3 text-slate-500">
                         {new Date(r.created_at).toLocaleDateString("ko-KR")}
                       </td>
@@ -458,7 +462,7 @@ function AdminCommunityPage() {
                     {r.category === "review" && openReviewId === r.id ? (
                       <tr className="bg-slate-50/60">
                         <td />
-                        <td colSpan={5} className="px-4 pb-4 pt-1">
+                        <td colSpan={showViews ? 5 : 4} className="px-4 pb-4 pt-1">
                           <p className="whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-4 text-[13px] leading-relaxed text-slate-700">
                             {r.content}
                           </p>
