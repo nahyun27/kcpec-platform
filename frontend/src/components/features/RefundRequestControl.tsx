@@ -15,7 +15,7 @@ import { legalLetterTypeFromCourseTitle } from "@/types/legalLetter";
 
 // 고객 화면의 환불 신청 버튼(2026-12 고객사 결정): 안내 문구 없이 아주 옅은 작은
 // 글씨로만 둔다. 눈에 띄면 환불 고민을 부추겨서. 이미 접수된 신청·거절 사유 표시는 그대로.
-const SHOW_REFUND_BUTTON = true;
+const SHOW_REFUND_BUTTON = false;
 const SHOW_BUNDLE_REFUND = false;
 
 // 수강 전 강의 환불 신청(2026-11). 고객이 신청하면 관리자가 승인해야 실제
