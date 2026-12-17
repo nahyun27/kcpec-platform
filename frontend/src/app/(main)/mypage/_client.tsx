@@ -933,6 +933,9 @@ function InquiryWriteForm({
       </div>
       <div className="space-y-1.5 text-sm">
         <label className="font-bold text-slate-700">내용</label>
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-500">
+          환불 문의이고 가상계좌(무통장)로 결제하셨다면, 환불받으실 <b className="text-slate-700">은행명, 계좌번호, 예금주</b>를 함께 적어 주세요.
+        </p>
         <textarea
           rows={5}
           value={content}
