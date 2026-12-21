@@ -55,7 +55,7 @@ export function CourtCasesSection() {
             eyebrow="Court Cases"
             title={
               <>
-                법원은 재범방지교육 수료를
+                법원은 범죄예방교육 수료를
                 <br className="sm:hidden" /> 양형에 반영합니다
               </>
             }
