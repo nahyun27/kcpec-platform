@@ -1,14 +1,6 @@
 "use client";
 
 import { courseDisplayTitle } from "@/lib/courseTitle";
-
-// 맞춤 강의 찾기 칸 제목: "○○ 예방" → "○○ 예방/재범방지"(변호사님 요청, 칸이 덜 밀리게 짧게).
-// "예방"이 없는 강의명은 사이트 공통 표시(○○ (재범방지교육))를 따른다.
-function sentencingCardTitle(name: string): string {
-  if (name === "기타") return name;
-  if (name.includes("예방")) return name.replace("예방", "예방/재범방지");
-  return courseDisplayTitle(name);
-}
 import { Stars } from "@/components/reviews/Stars";
 import { MIN_REVIEWS_TO_SHOW, formatAverage, useReviewSummary } from "@/components/reviews/reviewSummary";
 import type { ReviewSummary } from "@/types/community";
@@ -1109,7 +1101,10 @@ function Step1({
                       active ? "text-[#1C3461]" : "text-slate-900"
                     }`}
                   >
-                    {sentencingCardTitle(course.name)}
+                    {course.name}
+                    {course.name !== "기타" && courseDisplayTitle(course.name) !== course.name ? (
+                      <>{" "}<span className="whitespace-nowrap text-[12px] font-semibold text-slate-400">(재범방지교육)</span></>
+                    ) : null}
                   </p>
                   {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
@@ -1258,7 +1253,10 @@ function Step2({
                       active ? "text-[#1C3461]" : "text-slate-900"
                     }`}
                   >
-                    {sentencingCardTitle(course.name)}
+                    {course.name}
+                    {course.name !== "기타" && courseDisplayTitle(course.name) !== course.name ? (
+                      <>{" "}<span className="whitespace-nowrap text-[12px] font-semibold text-slate-400">(재범방지교육)</span></>
+                    ) : null}
                   </p>
                   {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
