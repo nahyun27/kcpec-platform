@@ -61,10 +61,10 @@ export default function HomePage({ initialFaqs }: { initialFaqs: Faq[] | null })
       <SiteHeader />
       <Hero />
       <TrustSection />
+      <CourtCasesSection />
       <StepsSection />
       <CaseTypesSection />
       <ReviewsSection />
-      <CourtCasesSection />
       <AboutSection />
       <SamplesSection />
       <LawyerPartnerBanner />
