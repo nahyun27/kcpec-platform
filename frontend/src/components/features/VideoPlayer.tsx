@@ -83,6 +83,10 @@ export default function VideoPlayer({
     // loadedmetadata 때 이동할 위치. 처음엔 이어보기 위치, 주소를 새로 받은 뒤엔 멈춘 위치.
     let resumeAt = initialTime ?? 0;
     let resumePlaying = false;
+    // 이어보기 이동이 실제로 먹혔는지 확인용. 일부 모바일 브라우저(아이폰 사파리,
+    // 네이버·카카오 인앱)는 재생 전 currentTime 지정을 무시해 처음부터 재생된다
+    // (2026-12 고객 문의). 재생이 시작됐는데 위치가 그대로 0 근처면 한 번 더 옮긴다.
+    let pendingResume = resumeAt > 0;
     let srcRefreshCount = 0;
     let refreshingSrc = false;
     // 사용자가 재생하려던 상태인지(play/pause 이벤트로 추적). 오류가 나는 순간의
@@ -196,6 +200,16 @@ export default function VideoPlayer({
           isPlaying: false,
           isSeeking: instance.seeking,
         });
+      });
+
+      instance.on("playing", () => {
+        if (!pendingResume) return;
+        const target = resumeAt;
+        if (target > 0 && instance.currentTime < target - 2 && target < instance.duration) {
+          isProgrammaticSeek = true;
+          instance.currentTime = target;
+        }
+        pendingResume = false;
       });
 
       instance.on("play", () => {
