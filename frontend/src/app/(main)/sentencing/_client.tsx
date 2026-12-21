@@ -1,5 +1,6 @@
 "use client";
 
+import { courseDisplayTitle } from "@/lib/courseTitle";
 import { Stars } from "@/components/reviews/Stars";
 import { MIN_REVIEWS_TO_SHOW, formatAverage, useReviewSummary } from "@/components/reviews/reviewSummary";
 import type { ReviewSummary } from "@/types/community";
@@ -1101,6 +1102,9 @@ function Step1({
                     }`}
                   >
                     {course.name}
+                    {course.name !== "기타" && courseDisplayTitle(course.name) !== course.name ? (
+                      <>{" "}<span className="whitespace-nowrap text-[12px] font-semibold text-slate-400">(재범방지교육)</span></>
+                    ) : null}
                   </p>
                   {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
@@ -1250,6 +1254,9 @@ function Step2({
                     }`}
                   >
                     {course.name}
+                    {course.name !== "기타" && courseDisplayTitle(course.name) !== course.name ? (
+                      <>{" "}<span className="whitespace-nowrap text-[12px] font-semibold text-slate-400">(재범방지교육)</span></>
+                    ) : null}
                   </p>
                   {taken ? (
                     <span className="inline-flex items-center rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">
