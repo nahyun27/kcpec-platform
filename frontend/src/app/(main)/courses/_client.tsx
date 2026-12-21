@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { courseDisplayTitle } from "@/lib/courseTitle";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { getCourses } from "@/lib/api";
@@ -57,7 +58,7 @@ const MIN_QUERY_LEN = 2;
 
 function matchesQuery(course: CourseListItem, q: string): boolean {
   if (q.length < MIN_QUERY_LEN) return true;
-  if (course.title.toLowerCase().includes(q)) return true;
+  if (courseDisplayTitle(course.title, course.category).toLowerCase().includes(q)) return true;
   if (course.description && course.description.toLowerCase().includes(q)) return true;
   const keywords = COURSE_KEYWORDS[course.title];
   if (!keywords) return false;
@@ -348,7 +349,7 @@ function CourseCard({
 
       <div className="flex flex-1 flex-col gap-2 p-3 md:gap-3 md:p-6">
         <h2 className="font-sans text-[14px] md:text-[17px] font-extrabold leading-snug text-slate-900 transition-colors group-hover:text-[var(--color-primary)] line-clamp-2">
-          {course.title}
+          {courseDisplayTitle(course.title, course.category)}
         </h2>
         {showRating ? (
           <span className="flex items-center gap-1 text-[11.5px] text-slate-500 md:text-[13px]">

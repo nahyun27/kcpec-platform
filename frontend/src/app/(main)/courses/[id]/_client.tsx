@@ -1,6 +1,7 @@
 "use client";
 
 import { CourseRating } from "@/components/reviews/CourseRating";
+import { courseDisplayTitle } from "@/lib/courseTitle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -289,7 +290,7 @@ export default function CourseDetailPage({
                 {course.category}
               </span>
               <h1 className="font-sans text-3xl font-extrabold leading-tight text-slate-900 sm:text-4xl lg:text-5xl lg:leading-[1.15]">
-                {course.title}
+                {courseDisplayTitle(course.title, course.category)}
               </h1>
               <CourseRating courseId={course.id} category={course.category} />
               <p className="whitespace-pre-wrap text-lg leading-relaxed text-slate-600 max-w-xl">

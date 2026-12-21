@@ -12,6 +12,7 @@ import type { Faq, PostListItem } from "@/types/community";
 import SiteHeader from "@/components/layout/SiteHeader";
 import { CASE_LANDINGS } from "@/lib/caseLandings";
 import { ABOUT_PARAGRAPHS } from "@/lib/seoText";
+import { CourtCasesSection } from "@/components/home/CourtCasesSection";
 import { ReviewSheet } from "@/components/reviews/ReviewSheet";
 import { Stars } from "@/components/reviews/Stars";
 import {
@@ -63,6 +64,7 @@ export default function HomePage({ initialFaqs }: { initialFaqs: Faq[] | null })
       <StepsSection />
       <CaseTypesSection />
       <ReviewsSection />
+      <CourtCasesSection />
       <AboutSection />
       <SamplesSection />
       <LawyerPartnerBanner />

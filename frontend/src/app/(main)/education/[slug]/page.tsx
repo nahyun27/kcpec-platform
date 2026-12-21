@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { courseDisplayTitle } from "@/lib/courseTitle";
 import { CourseRatingBadge } from "@/components/reviews/CourseRatingBadge";
 import { Reveal } from "@/components/ui/Reveal";
 import { notFound } from "next/navigation";
@@ -136,7 +137,7 @@ export default async function CaseLandingPage({
                   className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                 >
                   <div>
-                    <h3 className="font-sans text-lg font-bold text-slate-900">{c.title}</h3>
+                    <h3 className="font-sans text-lg font-bold text-slate-900">{courseDisplayTitle(c.title, c.category)}</h3>
                     <CourseRatingBadge courseId={c.id} />
                     {c.description ? (
                       <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-slate-500">
