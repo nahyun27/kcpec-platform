@@ -50,3 +50,11 @@ def anonymize_user(db: Session, user: User) -> None:
     ).all()
     for survey in surveys:
         survey.responses = {"_redacted": "회원 탈퇴로 삭제된 응답입니다."}
+
+    # 1:1 문의 첨부 사진도 지운다(2026-12). 신분증·계좌 등이 찍혀 있을 수 있는
+    # 개인정보라 문의 글(거래기록 아님)과 달리 남겨둘 이유가 없다.
+    from app.api.v1.post_images import delete_post_image_files
+    from app.models.community import Post
+
+    post_ids = list(db.scalars(select(Post.id).where(Post.user_id == user.id)).all())
+    delete_post_image_files(db, post_ids)

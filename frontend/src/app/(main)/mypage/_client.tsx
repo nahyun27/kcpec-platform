@@ -24,6 +24,7 @@ import {
   tokenStorage,
   updateMe,
   updatePost,
+  uploadPostImage,
   type UserResponse,
 } from "@/lib/api";
 import type { PostListItem } from "@/types/community";
@@ -48,6 +49,7 @@ import {
 } from "@/types/order";
 import { BookOpen, Clock, CreditCard, Download, FileSignature, FileText, Phone, User, ChevronRight, PlayCircle, Loader2, MessageSquare, Edit3, AlertCircle, Star } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { MAX_POST_IMAGES, PostImageGallery, PostImagePicker } from "@/components/features/PostImages";
 import { CourseThumbnail } from "@/components/CourseThumbnail";
 import { useDialog } from "@/components/ui/DialogProvider";
 import { VirtualAccountNotice } from "@/components/features/VirtualAccountNotice";
@@ -850,6 +852,9 @@ function InquiryAccordionRow({
               <div className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-[14px] leading-relaxed text-slate-700">
                 {post.content}
               </div>
+              <div className="mt-3">
+                <PostImageGallery postId={post.id} />
+              </div>
               {post.admin_reply ? (
                 <div className="mt-3 rounded-xl border-l-4 border-emerald-500 bg-emerald-50/60 p-4">
                   <p className="mb-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
@@ -894,6 +899,21 @@ function InquiryWriteForm({
   const [content, setContent] = useState(post?.content ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [existingCount, setExistingCount] = useState(0);
+
+  // 글을 먼저 저장하고 사진을 하나씩 올린다. 사진이 실패해도 글은 남는다.
+  async function uploadFiles(postId: number): Promise<string | null> {
+    for (const f of files) {
+      try {
+        await uploadPostImage(postId, f);
+      } catch (err) {
+        const d = isAxiosError(err) ? (err.response?.data as { detail?: string } | undefined)?.detail : null;
+        return d ?? "사진을 올리지 못했습니다.";
+      }
+    }
+    return null;
+  }
 
   async function handleSubmit() {
     if (!title.trim() || !content.trim()) {
@@ -905,9 +925,16 @@ function InquiryWriteForm({
     try {
       if (post) {
         await updatePost(post.id, { title: title.trim(), content: content.trim() });
+        const imgErr = await uploadFiles(post.id);
+        if (imgErr) {
+          setError(`글은 저장됐지만 ${imgErr}`);
+          return;
+        }
         onSaved?.();
       } else {
-        await createPost({ category: "qna", title: title.trim(), content: content.trim() });
+        const created = await createPost({ category: "qna", title: title.trim(), content: content.trim() });
+        const imgErr = await uploadFiles(created.id);
+        if (imgErr) window.alert(`문의는 등록됐지만 ${imgErr}`);
         onCreated?.();
       }
     } catch (err) {
@@ -942,6 +969,19 @@ function InquiryWriteForm({
           onChange={(e) => setContent(e.target.value)}
           placeholder="내용을 자세히 적어주시면 더 정확한 답변을 받을 수 있습니다."
           className="w-full resize-y rounded-xl border border-zinc-200 bg-slate-50 p-4 font-medium leading-relaxed placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
+        />
+      </div>
+      <div className="space-y-1.5 text-sm">
+        <label className="font-bold text-slate-700">
+          사진 첨부 <span className="font-medium text-slate-400">(선택, 최대 {MAX_POST_IMAGES}장)</span>
+        </label>
+        <p className="text-xs text-slate-500">오류 화면을 캡처해서 올려 주시면 더 빨리 확인할 수 있어요. 사진은 본인과 관리자만 볼 수 있습니다.</p>
+        {post ? <PostImageGallery postId={post.id} editable onCountChange={setExistingCount} /> : null}
+        <PostImagePicker
+          files={files}
+          onChange={setFiles}
+          max={Math.max(0, MAX_POST_IMAGES - existingCount)}
+          onError={setError}
         />
       </div>
       {error && (

@@ -2539,6 +2539,9 @@ def delete_post(post_id: int, db: Session = Depends(get_db)) -> OkResponse:
     post = db.get(Post, post_id)
     if post is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="게시글을 찾을 수 없습니다.")
+    from app.api.v1.post_images import delete_post_image_files
+
+    delete_post_image_files(db, [post.id])
     db.delete(post)
     db.commit()
     return OkResponse()

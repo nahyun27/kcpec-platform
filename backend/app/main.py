@@ -15,6 +15,7 @@ from app.api.v1 import detention as detention_v1
 from app.api.v1 import documents as documents_v1
 from app.api.v1 import legal_letters as legal_letters_v1
 from app.api.v1 import orders as orders_v1
+from app.api.v1 import post_images as post_images_v1
 from app.api.v1 import refund_requests as refund_requests_v1
 from app.core.config import settings
 
@@ -56,6 +57,7 @@ app.include_router(documents_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(counseling_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(counseling_purchase_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(community_v1.router, prefix=settings.API_V1_PREFIX)
+app.include_router(post_images_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(ad_spend_v1.router, prefix=settings.API_V1_PREFIX)
 app.include_router(detention_v1.router, prefix=settings.API_V1_PREFIX)

@@ -513,9 +513,12 @@ export default function WatchPage({
             )}
           </div>
 
-          <p className="text-xs text-zinc-500">
-            ⓘ 시청하지 않은 구간으로는 앞당겨 이동할 수 없습니다.
-          </p>
+          <div className="space-y-0.5 text-xs text-zinc-500">
+            <p>ⓘ 시청하지 않은 구간으로는 앞당겨 이동할 수 없습니다.</p>
+            <p className="text-zinc-400">
+              검은 화면만 나오거나 소리가 안 나오면: 크롬·사파리로 열기 · 다른 인터넷(휴대폰 데이터)으로 접속 · 계속 안 되면 1:1 문의에 화면 캡처를 남겨 주세요.
+            </p>
+          </div>
 
           {/* 현재 강의 진행률 */}
           <div className="rounded-lg border border-[var(--color-border)] bg-white p-4">

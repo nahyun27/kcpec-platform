@@ -1374,6 +1374,31 @@ export async function getPost(
   return data;
 }
 
+// 1:1 문의 첨부 사진(2026-12). 사진은 로그인한 작성자·관리자만 받을 수 있어
+// <img src> 로 직접 못 걸고, 인증된 요청으로 받아 blob 주소로 보여준다.
+export async function listPostImages(postId: number): Promise<{ id: number }[]> {
+  const { data } = await api.get<{ id: number }[]>(`/posts/${postId}/images`);
+  return data;
+}
+
+export async function uploadPostImage(postId: number, file: File): Promise<{ id: number }> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post<{ id: number }>(`/posts/${postId}/images`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function deletePostImage(postId: number, imageId: number): Promise<void> {
+  await api.delete(`/posts/${postId}/images/${imageId}`);
+}
+
+export async function fetchPostImageUrl(postId: number, imageId: number): Promise<string> {
+  const { data } = await api.get<Blob>(`/posts/${postId}/images/${imageId}`, { responseType: "blob" });
+  return URL.createObjectURL(data);
+}
+
 export async function createPost(payload: PostCreate): Promise<PostDetail> {
   const { data } = await api.post<PostDetail>("/posts", payload);
   return data;

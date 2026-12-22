@@ -1,5 +1,6 @@
 "use client";
 
+import { PostImageGallery } from "@/components/features/PostImages";
 import { Fragment, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { isAxiosError } from "axios";
@@ -1343,6 +1344,11 @@ function ReplyModal({
               <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
                 {row.question_content}
               </p>
+            ) : null}
+            {row.category === "qna" && row.table === "post" ? (
+              <div className="mt-3">
+                <PostImageGallery postId={row.id} />
+              </div>
             ) : null}
           </div>
         </div>

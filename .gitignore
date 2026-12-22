@@ -32,3 +32,4 @@ frontend/scratch/
 # tailwindcss 등 frontend/node_modules 모듈 해석이 깨집니다.
 # - 발견 시 해당 파일을 제거하거나
 # - frontend/package.json 의 dev 스크립트가 `--webpack` 플래그를 유지하는지 확인하세요.
+backend/uploads/

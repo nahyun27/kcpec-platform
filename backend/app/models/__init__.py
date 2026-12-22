@@ -1,5 +1,5 @@
 from app.models.ad_spend import AdSpend
-from app.models.community import Notice, NoticeCategory, Post, PostCategory
+from app.models.community import Notice, NoticeCategory, Post, PostCategory, PostImage
 from app.models.counseling import CounselingStatus, CounselingSurvey
 from app.models.course import Course, CourseCategory
 from app.models.detention import DetentionApplication, DetentionStatus
@@ -18,6 +18,7 @@ __all__ = [
     "CounselingStatus",
     "CounselingSurvey",
     "Notice",
+    "PostImage",
     "NoticeCategory",
     "Post",
     "PostCategory",

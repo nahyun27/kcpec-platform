@@ -89,3 +89,20 @@ class Post(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class PostImage(Base):
+    """1:1 문의 첨부 사진(2026-12). 파일은 공개 /static 이 아니라
+    backend/uploads/post_images/{token}.jpg 에 두고, 작성자·관리자만
+    인증된 API 로 받아 간다(신분증·계좌 등 개인정보가 찍힐 수 있어서)."""
+
+    __tablename__ = "post_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    post_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

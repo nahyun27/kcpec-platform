@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import "plyr/dist/plyr.css";
 
 // Plyr 인스턴스에서 우리가 실제로 쓰는 메서드만 노출하는 최소 인터페이스.
@@ -35,6 +35,85 @@ interface Props {
 }
 
 const SEEK_TOLERANCE_SEC = 0.5;
+// 영상이 이만큼 지나도 안 열리거나(메타데이터 없음) 재생을 눌렀는데 안 움직이면
+// 화면 위에 해결 방법 안내를 띄운다(2026-12, "검은 화면만 나와요" 문의).
+const LOAD_TIMEOUT_MS = 15000;
+const PLAY_STALL_MS = 12000;
+
+function isInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
+}
+
+function TroubleOverlay({ onClose }: { onClose: () => void }) {
+  const inApp = isInAppBrowser();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {/* 폰에서는 영상 칸이 작아 안내 전체가 안 들어간다 — 칸 안엔 짧게, 자세한 건 팝업으로. */}
+      <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/75 p-3">
+        <div className="rounded-xl bg-white px-4 py-3 text-center shadow-xl">
+          <p className="text-sm font-bold text-slate-900">영상이 재생되지 않나요?</p>
+          <div className="mt-2 flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+            >
+              해결 방법 보기
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      </div>
+      {open ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(false)}>
+          <div
+            className="max-w-sm rounded-2xl bg-white p-5 text-left text-[13px] leading-relaxed text-slate-700 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="mb-2 text-base font-bold text-slate-900">영상이 재생되지 않을 때</p>
+            <ol className="list-decimal space-y-1.5 pl-4">
+              {inApp ? (
+                <li>
+                  <b>카카오톡·네이버 앱 안에서 여셨어요.</b> 오른쪽 위 메뉴에서 「다른 브라우저로 열기」를 눌러
+                  크롬이나 사파리로 열어 주세요.
+                </li>
+              ) : (
+                <li>크롬이나 사파리 최신 버전으로 열어 주세요.</li>
+              )}
+              <li>회사·공용 와이파이는 영상이 막힐 수 있어요. 휴대폰 데이터 등 다른 인터넷으로 접속해 보세요.</li>
+              <li>PC 보안 프로그램이 막는 경우도 있어요. 다른 기기로도 시도해 보세요.</li>
+              <li>그래도 안 되면 마이페이지 1:1 문의에 화면을 캡처해 남겨 주세요.</li>
+            </ol>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                새로고침
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
 // 새 주소로도 계속 실패하면(영상 자체 문제 등) 무한 반복하지 않도록 횟수 제한.
 const MAX_SRC_REFRESH = 3;
 const PLAYER_THEME: CSSProperties = {
@@ -57,6 +136,7 @@ export default function VideoPlayer({
   refreshSrc,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [trouble, setTrouble] = useState(false);
   // 콜백을 ref 로 동기화 — Plyr 핸들러는 마운트 시 closure 를 잡으므로
   // 부모가 콜백 신규 생성해도 stale 안 되도록.
   const cbRef = useRef({ onLoadedMetadata, onTimeUpdate, onEnded, refreshSrc });
@@ -93,9 +173,22 @@ export default function VideoPlayer({
     // paused 값은 브라우저마다 달라 믿을 수 없다.
     let wantsPlay = false;
 
+    let loadTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      if (!cancelled) setTrouble(true);
+    }, LOAD_TIMEOUT_MS);
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    function clearStall() {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+
     async function recoverFromError() {
       const refresh = cbRef.current.refreshSrc;
-      if (!refresh || refreshingSrc || srcRefreshCount >= MAX_SRC_REFRESH) return;
+      if (!refresh || srcRefreshCount >= MAX_SRC_REFRESH) {
+        if (!refreshingSrc && !cancelled) setTrouble(true);
+        return;
+      }
+      if (refreshingSrc) return;
       refreshingSrc = true;
       srcRefreshCount += 1;
       resumeAt = video.currentTime || resumeAt;
@@ -159,6 +252,10 @@ export default function VideoPlayer({
       }
 
       instance.on("loadedmetadata", () => {
+        if (loadTimer) clearTimeout(loadTimer);
+        loadTimer = null;
+        // 느린 인터넷이라 15초 뒤에야 열린 경우: 이미 띄운 안내는 거둔다.
+        setTrouble(false);
         // 이어보기 위치로 seek (programmatic 플래그로 seek-block 회피)
         if (resumeAt > 0 && resumeAt < instance.duration) {
           isProgrammaticSeek = true;
@@ -174,8 +271,14 @@ export default function VideoPlayer({
         updateOverlay();
       });
 
+      let lastTick = -1;
       instance.on("timeupdate", () => {
         const t = instance.currentTime;
+        if (instance.playing && t !== lastTick) {
+          clearStall();
+          setTrouble(false);
+        }
+        lastTick = t;
         // 자연 재생일 때만 max 증가
         if (instance.playing && !instance.seeking && t > maxWatched) {
           maxWatched = t;
@@ -193,7 +296,10 @@ export default function VideoPlayer({
       // pause 직후에는 다음 tick이 없어 상위의 "재생 중" 상태가 stale 하게 남는다
       // (이탈 경고가 일시정지 후에도 계속 뜨는 원인이었음).
       instance.on("pause", () => {
-        if (!refreshingSrc) wantsPlay = false;
+        if (!refreshingSrc) {
+          wantsPlay = false;
+          clearStall();
+        }
         cbRef.current.onTimeUpdate?.({
           currentTime: instance.currentTime,
           duration: instance.duration,
@@ -214,6 +320,10 @@ export default function VideoPlayer({
 
       instance.on("play", () => {
         wantsPlay = true;
+        clearStall();
+        stallTimer = setTimeout(() => {
+          if (!cancelled && wantsPlay) setTrouble(true);
+        }, PLAY_STALL_MS);
         cbRef.current.onTimeUpdate?.({
           currentTime: instance.currentTime,
           duration: instance.duration,
@@ -244,6 +354,8 @@ export default function VideoPlayer({
 
     return () => {
       cancelled = true;
+      if (loadTimer) clearTimeout(loadTimer);
+      clearStall();
       // destroy 가 detached DOM 에서 실패해도 silent ignore.
       // video.remove() 도 마찬가지 — Plyr.destroy() 가 이미 정리한 경우가 있어 try/catch.
       try {
@@ -264,10 +376,9 @@ export default function VideoPlayer({
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="h-full w-full"
-      style={PLAYER_THEME}
-    />
+    <div className="relative h-full w-full">
+      <div ref={containerRef} className="h-full w-full" style={PLAYER_THEME} />
+      {trouble ? <TroubleOverlay onClose={() => setTrouble(false)} /> : null}
+    </div>
   );
 }
