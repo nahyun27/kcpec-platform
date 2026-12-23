@@ -207,7 +207,7 @@ function HeroDocs() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={d.src}
-            alt=""
+            alt={d.alt}
             loading="lazy"
             decoding="async"
             className="hero-doc-float w-full rounded-md opacity-[0.16] shadow-2xl shadow-black/40 blur-[0.6px]"

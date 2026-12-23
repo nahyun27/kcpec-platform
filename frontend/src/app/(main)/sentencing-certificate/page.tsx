@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ArrowRight, CheckCircle2, FileCheck2, MessageSquare, ShieldCheck } from "lucide-react";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { CASE_LANDINGS } from "@/lib/caseLandings";
-import { faqPageLd } from "@/lib/seo";
+import { faqPageLd, PAGE_UPDATED, webPageLd } from "@/lib/seo";
 
 // "양형자료 수료증"으로 검색하는 손님용 안내 페이지(2026-11). 홈·강의 페이지는 상품
 // 위주라 이 검색어에 딱 맞는 설명 글이 없었다. 문구는 결과(감형 등)를 보장하지 않도록
@@ -109,6 +109,13 @@ export default function SentencingCertificatePage() {
   return (
     <div className="bg-white">
       <JsonLd data={faqPageLd(FAQS)} />
+      <JsonLd
+        data={webPageLd({
+          path: "/sentencing-certificate",
+          name: "양형자료 수료증 안내",
+          dateModified: PAGE_UPDATED["/sentencing-certificate"],
+        })}
+      />
 
       <section className="relative -mt-16 overflow-hidden bg-gradient-to-b from-[#0a1730] via-[var(--color-primary)] to-[#2A4B8D] px-6 pb-16 pt-28 text-white md:-mt-20 md:pb-24 md:pt-40">
         <div className="relative mx-auto max-w-4xl text-center">

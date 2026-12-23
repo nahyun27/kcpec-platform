@@ -18,7 +18,26 @@ export const ORG = {
     addressRegion: "서울특별시",
     addressCountry: "KR",
   },
+  // 공식 채널(네이버 블로그·플레이스·유튜브 등). AI·검색엔진이 "이 기관이 맞다"를
+  // 판단하는 데 쓰인다. 주소를 받으면 여기에 추가(2026-12, 변호사님 확인 중).
+  sameAs: [] as string[],
 } as const;
+
+// 페이지별 마지막 내용 수정일(사이트맵 lastmod·구조화 데이터 dateModified).
+// 검색엔진·AI 가 최신 정보인지 판단하는 근거라, 해당 페이지 내용을 크게 고치면
+// 날짜도 같이 올린다(2026-12, 서치어드바이저 최적화).
+export const PAGE_UPDATED: Record<string, string> = {
+  "/": "2026-12-23", // 판례 섹션(12-21), 이미지 설명·구조화 데이터 보완(12-23)
+  "/courses": "2026-12-21", // 강의명 (재범방지교육) 표시
+  "/sentencing": "2026-12-21",
+  "/sentencing-certificate": "2026-12-09",
+  "/guide": "2026-12-14", // 환불 안내 문구
+  "/counseling": "2026-11-17",
+  "/detention": "2026-12-01",
+  "/community": "2026-11-17",
+  "/education": "2026-12-21", // 사건별 안내(강의명 표시)
+  "/courses/[id]": "2026-12-21",
+};
 
 import { ABOUT_PARAGRAPHS } from "./seoText";
 
@@ -53,6 +72,33 @@ export function organizationLd() {
     taxID: ORG.taxID,
     address: { "@type": "PostalAddress", ...ORG.address },
     areaServed: "KR",
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer service",
+      telephone: ORG.telephone,
+      email: ORG.email,
+      areaServed: "KR",
+      availableLanguage: "Korean",
+    },
+    knowsAbout: ["재범방지교육", "양형자료", "수료증", "준법교육", "심리상담 의견서", "반성문", "탄원서"],
+    ...(ORG.sameAs.length > 0 ? { sameAs: ORG.sameAs } : {}),
+  };
+}
+
+// 페이지 자체 정보(마지막 수정일 포함). 검색엔진·AI 가 내용의 최신성을 판단할 때 쓴다.
+export function webPageLd(page: { path: string; name: string; description?: string; dateModified: string; datePublished?: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${SITE_URL}${page.path}#webpage`,
+    url: `${SITE_URL}${page.path}`,
+    name: page.name,
+    ...(page.description ? { description: page.description } : {}),
+    inLanguage: "ko-KR",
+    isPartOf: { "@id": `${SITE_URL}/#website` },
+    about: { "@id": `${SITE_URL}/#organization` },
+    ...(page.datePublished ? { datePublished: page.datePublished } : {}),
+    dateModified: page.dateModified,
   };
 }
 
@@ -87,8 +133,12 @@ export function courseLd(course: {
   title: string;
   description: string | null;
   price: number;
+  created_at?: string | null;
   rating?: { average: number; count: number } | null;
 }) {
+  const published = course.created_at ? course.created_at.slice(0, 10) : undefined;
+  const modified =
+    published && published > PAGE_UPDATED["/courses/[id]"] ? published : PAGE_UPDATED["/courses/[id]"];
   return {
     "@context": "https://schema.org",
     "@type": "Course",
@@ -98,6 +148,8 @@ export function courseLd(course: {
       `${course.title} 재범방지교육 온라인 과정 — 수료 시 법원·검찰 제출용 수료증을 발급합니다.`,
     url: `${SITE_URL}/courses/${course.id}`,
     inLanguage: "ko-KR",
+    ...(published ? { datePublished: published } : {}),
+    dateModified: modified,
     provider: { "@id": `${SITE_URL}/#organization`, "@type": "Organization", name: ORG.name, sameAs: SITE_URL },
     offers: {
       "@type": "Offer",

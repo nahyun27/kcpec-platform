@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { PAGE_UPDATED, webPageLd } from "@/lib/seo";
 import { courseDisplayTitle } from "@/lib/courseTitle";
 import { CourseRatingBadge } from "@/components/reviews/CourseRatingBadge";
 import { Reveal } from "@/components/ui/Reveal";
@@ -67,6 +69,13 @@ export default async function CaseLandingPage({
 
   return (
     <div className="bg-white">
+      <JsonLd
+        data={webPageLd({
+          path: `/education/${landing.slug}`,
+          name: `${landing.heading} 수료증 발급·양형자료`,
+          dateModified: PAGE_UPDATED["/education"],
+        })}
+      />
       <section className="relative overflow-hidden bg-gradient-to-b from-[#0a1730] via-[var(--color-primary)] to-[#2A4B8D] px-6 pb-16 pt-28 text-white md:pb-24 md:pt-40 -mt-16 md:-mt-20">
         <div className="relative mx-auto max-w-4xl text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5">

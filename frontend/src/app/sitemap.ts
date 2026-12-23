@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { CASE_LANDINGS } from "@/lib/caseLandings";
+import { PAGE_UPDATED } from "@/lib/seo";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const API_BASE_URL =
@@ -17,28 +18,36 @@ async function fetchCourseIds(): Promise<number[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // 페이지별 마지막 수정일(lastmod) — 서치어드바이저·AI 검색이 최신성 판단에 쓴다.
+  const withDate = (path: string, rest: Omit<MetadataRoute.Sitemap[number], "url">) => ({
+    url: `${SITE_URL}${path}`,
+    ...(PAGE_UPDATED[path] ? { lastModified: PAGE_UPDATED[path] } : {}),
+    ...rest,
+  });
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
-    { url: `${SITE_URL}/courses`, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${SITE_URL}/counseling`, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${SITE_URL}/sentencing`, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/sentencing-certificate`, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${SITE_URL}/detention`, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/community`, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${SITE_URL}/guide`, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.2 },
-    { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+    withDate("/", { changeFrequency: "weekly", priority: 1 }),
+    withDate("/courses", { changeFrequency: "weekly", priority: 0.9 }),
+    withDate("/counseling", { changeFrequency: "monthly", priority: 0.9 }),
+    withDate("/sentencing", { changeFrequency: "monthly", priority: 0.8 }),
+    withDate("/sentencing-certificate", { changeFrequency: "monthly", priority: 0.9 }),
+    withDate("/detention", { changeFrequency: "monthly", priority: 0.7 }),
+    withDate("/community", { changeFrequency: "weekly", priority: 0.7 }),
+    withDate("/guide", { changeFrequency: "monthly", priority: 0.5 }),
+    withDate("/terms", { changeFrequency: "yearly", priority: 0.2 }),
+    withDate("/privacy", { changeFrequency: "yearly", priority: 0.2 }),
   ];
 
   const courseIds = await fetchCourseIds();
   const courseRoutes: MetadataRoute.Sitemap = courseIds.map((id) => ({
     url: `${SITE_URL}/courses/${id}`,
+    lastModified: PAGE_UPDATED["/courses/[id]"],
     changeFrequency: "monthly",
     priority: 0.8,
   }));
 
   const landingRoutes: MetadataRoute.Sitemap = CASE_LANDINGS.map((c) => ({
     url: `${SITE_URL}/education/${c.slug}`,
+    lastModified: PAGE_UPDATED["/education"],
     changeFrequency: "monthly",
     priority: 0.9,
   }));
